@@ -47,22 +47,30 @@
       width: '100%', height: '100%', videoId: id,
       playerVars: {
         autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1,
-        iv_load_policy: 3, modestbranding: 1, origin: location.origin
+        iv_load_policy: 3, modestbranding: 1, cc_load_policy: 0, origin: location.origin
       },
       events: {
         onReady: function () {
           try { Android.onRates(JSON.stringify(player.getAvailablePlaybackRates())); } catch (e) {}
+          noCaptions();
           applyVol();
           report();
           prime();
         },
         onStateChange: function (e) {
+          if (e.data === 1 || e.data === 5) noCaptions();
           if (priming && e.data === 1) { finishPrime(); return; }
           report();
         },
         onError: function (e) { Android.onError(String(e.data)); }
       }
     });
+  }
+
+  // tela limpa: sem legenda do YouTube
+  function noCaptions() {
+    try { player.unloadModule('captions'); } catch (e) {}
+    try { player.unloadModule('cc'); } catch (e) {}
   }
 
   function report() {

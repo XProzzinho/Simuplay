@@ -175,6 +175,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         videoOn = on
         bg.visibility = if (on) View.GONE else View.VISIBLE
         if (!on) bg.invalidate()
+        if (on) pill.visibility = View.GONE else last?.let { update(it) }
     }
 
     private fun text(s: String, size: Float, color: Int, bold: Boolean) = TextView(context).apply {
@@ -237,6 +238,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         if (now == null && firstItem != null) {
             pill.visibility = View.VISIBLE; avatar(pillAvatar, ""); pillText.text = "A festa vai começar"
         }
+        // tela limpa: a faixa de cima só aparece quando não tem vídeo passando
+        if (videoOn) pill.visibility = View.GONE
 
         val left = j.optLong("left")
         val items = j.optJSONArray("items")
