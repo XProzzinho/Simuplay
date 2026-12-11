@@ -63,6 +63,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var qrUrl = ""
     private val pillNext = TextView(ctx)
     private val qrCard = LinearLayout(ctx)
+    private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
+    private var infoShown = true
     private val banner = TextView(ctx)
     private var lastSeq = -1
     private var forceUntil = 0L
@@ -128,14 +130,15 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         qrCard.orientation = LinearLayout.HORIZONTAL
         qrCard.gravity = Gravity.CENTER_VERTICAL
         qrCard.background = round(th.panel, 16, if (style == "neon") th.bannerStroke else th.stroke)
-        qrCard.setPadding(dp(10), dp(10), dp(16), dp(10))
-        qrCard.addView(qr, LinearLayout.LayoutParams(dp(84), dp(84)))
-        val qc = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        qrCard.setPadding(dp(8), dp(8), dp(8), dp(8))
+        qrCard.addView(qr, LinearLayout.LayoutParams(dp(60), dp(60)))
+        val qc = qrInfo.apply { removeAllViews(); orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(8), 0) }
         qc.addView(text(th.qrTitle, 15f, if (style == "neon") th.bannerStroke else blue, true))
         qc.addView(text("1. Aponte a câmera do celular aqui", 11f, ink, false))
         qc.addView(text("2. Abra o link (no mesmo Wi-Fi)", 11f, ink, false))
         qc.addView(text("3. Cole um link ou mande sua música", 11f, ink, false))
         qrCard.addView(qc)
+        qc.visibility = if (infoShown) View.VISIBLE else View.GONE
         addView(qrCard, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
             bottomMargin = dp(24); leftMargin = dp(27)
         })
@@ -295,6 +298,14 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     private fun applyCycle(now: Boolean) {
         val t = android.os.SystemClock.elapsedRealtime()
+        // explicação do QR code: aparece 20 s a cada 2 minutos (o QR fica sempre)
+        val info = (System.currentTimeMillis() / 1000) % 120 < 20
+        if (info != infoShown || now) {
+            infoShown = info
+            qrInfo.animate().cancel()
+            if (info) { qrInfo.visibility = View.VISIBLE; qrInfo.alpha = 0f; qrInfo.animate().alpha(1f).setDuration(400).start() }
+            else qrInfo.animate().alpha(0f).setDuration(400).withEndAction { qrInfo.visibility = View.GONE }.start()
+        }
         // mesmo relógio do dia em todas as TVs: aparecem e somem juntas
         val show = t < forceUntil || (System.currentTimeMillis() / 1000) % 60 < 30
         if (t >= forceUntil && newIdx >= 0 && !show) newIdx = -1
