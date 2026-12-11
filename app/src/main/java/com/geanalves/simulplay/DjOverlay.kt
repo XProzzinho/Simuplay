@@ -58,7 +58,7 @@ class DjOverlay(ctx: Context, private val onDuck: (Boolean) -> Unit) : FrameLayo
         col.addView(nowText); col.addView(byText); col.addView(nextText)
         card.addView(col, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         addView(card, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(36); leftMargin = dp(40); rightMargin = dp(300)
+            bottomMargin = dp(36); leftMargin = dp(120); rightMargin = dp(430)
         })
         visibility = View.GONE
         isFocusable = false

@@ -111,19 +111,17 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             topMargin = dp(24); leftMargin = dp(27); rightMargin = dp(330)
         })
 
-        // fila (do lado direito)
+        // fila: "Destaque do próximo" no canto de baixo, à direita
         side.orientation = LinearLayout.VERTICAL
-        side.background = round(th.panel, 20, th.stroke)
-        side.setPadding(dp(16), dp(16), dp(16), dp(14))
-        val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
-        head.addView(text(th.head, 17f, if (style == "neon") th.accent else ink, true), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        leftText.textSize = 12f; leftText.setTextColor(soft)
-        head.addView(leftText)
-        side.addView(head)
+        side.background = null
+        side.setPadding(0, 0, 0, 0)
         list.orientation = LinearLayout.VERTICAL
-        side.addView(list, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = dp(8) })
-        addView(side, LayoutParams(dp(270), LayoutParams.MATCH_PARENT, Gravity.END).apply {
-            topMargin = dp(24); bottomMargin = dp(24); rightMargin = dp(27)
+        side.addView(list, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        leftText.textSize = 12f; leftText.setTextColor(Color.WHITE); leftText.gravity = Gravity.END
+        leftText.setShadowLayer(4f, 0f, 1f, Color.BLACK)
+        side.addView(leftText, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+        addView(side, LayoutParams(dp(380), LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            bottomMargin = dp(24); rightMargin = dp(27)
         })
 
         // QR code no cantinho de baixo, com o passo a passo
@@ -241,21 +239,36 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         }
 
         val left = j.optLong("left")
-        leftText.text = if (left > 0) "fila: ${(left + 59_999) / 60_000} min" else ""
-        list.removeAllViews()
         val items = j.optJSONArray("items")
         val n = items?.length() ?: 0
-        if (n == 0) list.addView(text("A fila está vazia. Peça a primeira!", 13f, soft, false).apply { maxLines = 2 })
+        val count = j.optInt("count").coerceAtLeast(n)
+        leftText.text = listOfNotNull(
+            if (count > 3) "+ ${count - 3} na fila" else null,
+            if (left > 0) "fila: ${(left + 59_999) / 60_000} min" else null,
+        ).joinToString("  ·  ")
+        list.removeAllViews()
         val highlight = if (android.os.SystemClock.elapsedRealtime() < forceUntil) newIdx else -1
-        for (i in 0 until minOf(n, 5)) list.addView(row(i, items!!.getJSONObject(i), highlight == i))
-        val count = j.optInt("count")
-        if (highlight >= 5) {
-            // a música nova está mais pro fim da fila: mostra ela embaixo, destacada
-            if (highlight > 5) list.addView(text("⋯", 14f, soft, true).apply { setPadding(dp(10), 0, 0, 0) })
-            val nwi = j.optJSONObject("new")
-            val o = items?.optJSONObject(highlight) ?: JSONObject().put("title", nwi?.optString("title")).put("by", nwi?.optString("by")).put("in", nwi?.optLong("in") ?: 0)
-            list.addView(row(highlight, o, true))
-        } else if (count > 5) list.addView(text("+ ${count - 5} na fila", 12f, soft, false).apply { setPadding(dp(10), dp(6), 0, 0) })
+        if (n == 0) {
+            list.addView(bigCard(null, false))
+        } else {
+            list.addView(bigCard(items!!.getJSONObject(0), highlight == 0))
+            // as duas de depois, pequenas; um pedido novo mais pro fim aparece no lugar da segunda
+            val small = mutableListOf<Int>()
+            if (n > 1) small += 1
+            if (highlight >= 2) small += highlight else if (n > 2) small += 2
+            if (small.isNotEmpty()) {
+                val rowL = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                small.forEachIndexed { k, idx ->
+                    val o = items.optJSONObject(idx) ?: j.optJSONObject("new")?.let { nw ->
+                        JSONObject().put("title", nw.optString("title")).put("by", nw.optString("by")).put("in", nw.optLong("in"))
+                    } ?: return@forEachIndexed
+                    rowL.addView(smallCard(idx, o, highlight == idx), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (k > 0) leftMargin = dp(8)
+                    })
+                }
+                list.addView(rowL, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+            }
+        }
 
         val url = j.optString("url")
         if (url != qrUrl && url.isNotBlank()) {
@@ -264,26 +277,90 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         }
     }
 
-    private fun row(i: Int, it: JSONObject, mine: Boolean): View {
-        val r = LinearLayout(context).apply {
+    /** cartão grande: a próxima música, com capa e contagem */
+    private fun bigCard(it: JSONObject?, mine: Boolean): View {
+        val c = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(8), dp(10), dp(8))
-            background = when {
-                mine -> GradientDrawable().apply { setColor(th.hiBg); cornerRadius = dp(12).toFloat(); setStroke(dp(2), th.hiStroke) }
-                i == 0 -> round(th.firstBg, 12)
-                else -> null
+            setPadding(dp(12), dp(12), dp(16), dp(12))
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.argb(235, 124, 58, 237), Color.argb(235, 14, 116, 144))).apply {
+                cornerRadius = dp(20).toFloat()
+                if (mine) setStroke(dp(3), th.hiStroke)
             }
         }
-        r.addView(text("${i + 1}", if (i == 0 || mine) 18f else 16f, when { mine -> th.hiText; i == 0 -> blue; else -> th.dim }, true),
-            LinearLayout.LayoutParams(dp(24), LayoutParams.WRAP_CONTENT))
-        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(text(it.optString("title"), if (i == 0 || mine) 14f else 13f, if (mine) th.hiText else ink, true))
+        if (it == null) {
+            c.addView(text("A fila está vazia.\nPeça a primeira pelo QR Code!", 17f, Color.WHITE, true).apply { isSingleLine = false; maxLines = 3 })
+            return c
+        }
+        c.addView(cover(it, 104, 16), LinearLayout.LayoutParams(dp(104), dp(104)))
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), 0, 0, 0) }
+        col.addView(text(if (mine) "PEDIDO NOVO · PRÓXIMA" else "PRÓXIMA MÚSICA", 11f, Color.parseColor("#CFFAFE"), true))
+        col.addView(text(it.optString("title"), 17f, Color.WHITE, true).apply { isSingleLine = false; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
         val by = it.optString("by")
-        col.addView(text((if (mine) "pedido novo · " else "") + (if (by.isNotBlank()) "$by · " else "") + "em ${fmt(it.optLong("in"))}",
-            11f, if (mine) th.hiSub else soft, mine))
-        r.addView(col, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        r.layoutParams = LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(2) }
-        return r
+        if (by.isNotBlank()) col.addView(text("pedido de $by", 12f, Color.parseColor("#F5D0FE"), true))
+        col.addView(text("em ${fmt(it.optLong("in"))}", 22f, Color.WHITE, true))
+        c.addView(col, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        return c
+    }
+
+    /** cartão pequeno: as que vêm depois */
+    private fun smallCard(i: Int, it: JSONObject, mine: Boolean): View {
+        val c = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(6), dp(6), dp(10), dp(6))
+            background = if (mine) GradientDrawable().apply { setColor(th.hiBg); cornerRadius = dp(14).toFloat(); setStroke(dp(2), th.hiStroke) }
+                else round(Color.argb(218, 15, 18, 34), 14)
+        }
+        c.addView(cover(it, 44, 10), LinearLayout.LayoutParams(dp(44), dp(44)))
+        val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
+        col.addView(text(it.optString("title"), 12f, Color.WHITE, true))
+        col.addView(text((if (mine) "pedido novo · " else "${i + 1}ª · ") + "em ${fmt(it.optLong("in"))}", 11f,
+            if (mine) Color.parseColor("#F5D0FE") else Color.parseColor("#CBD5E1"), mine))
+        c.addView(col, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        return c
+    }
+
+    /** capa da música (baixa da internet); sem capa, um quadrado colorido com a inicial */
+    private fun cover(it: JSONObject, size: Int, radius: Int): View {
+        val title = it.optString("title")
+        val pair = avatarColors[(title.hashCode() and 0x7fffffff) % avatarColors.size]
+        val f = FrameLayout(context).apply {
+            background = GradientDrawable().apply { setColor(Color.parseColor(pair.second)); cornerRadius = dp(radius).toFloat() }
+            clipToOutline = true
+        }
+        f.addView(TextView(context).apply {
+            text = title.trim().take(1).uppercase(); gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+            textSize = size / 2.6f; typeface = Typeface.DEFAULT_BOLD
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val url = it.optString("thumb").replace("hqdefault", "mqdefault")
+        if (url.startsWith("http")) {
+            val img = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            f.addView(img, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            val got = covers[url]
+            if (got != null) img.setImageBitmap(got) else loadCover(url)
+        }
+        return f
+    }
+
+    private val covers = object : LinkedHashMap<String, Bitmap>(16, 0.75f, true) {
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 30
+    }
+    private val loading = HashSet<String>()
+
+    private fun loadCover(url: String) {
+        if (!loading.add(url)) return
+        Thread {
+            val bmp = try {
+                val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 6000; c.readTimeout = 8000
+                val b = c.inputStream.use { s -> s.readBytes() }
+                android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size)
+            } catch (_: Exception) { null }
+            post {
+                loading.remove(url)
+                if (bmp != null) { covers[url] = bmp; last?.let { update(it) } }
+            }
+        }.start()
     }
 
     private val hideBanner = Runnable { banner.animate().alpha(0f).setDuration(400).withEndAction { banner.visibility = View.GONE }.start() }
