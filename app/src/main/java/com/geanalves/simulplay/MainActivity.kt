@@ -204,7 +204,7 @@ class MainActivity : Activity(), Link.Listener {
         root.addView(playerView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         web = makeYtWeb()
-        webAlt = makeYtWeb().apply { alpha = 0f }
+        webAlt = makeYtWeb()
         root.addView(webAlt, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
@@ -538,7 +538,13 @@ class MainActivity : Activity(), Link.Listener {
             "youtube" -> {
                 val old = web
                 web = webAlt; webAlt = old
-                web.alpha = 0f
+                // sem transparência (em muitas TVs o vídeo fica preto): a nova fica por cima,
+                // escondida até começar; a antiga continua visível por baixo
+                (web.parent as? android.view.ViewGroup)?.let { root ->
+                    root.removeView(web)
+                    root.addView(web, root.indexOfChild(old) + 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                }
+                web.visibility = View.INVISIBLE
                 fader = Fader(old, null, SystemClock.elapsedRealtime())
             }
             "media" -> {
@@ -559,9 +565,9 @@ class MainActivity : Activity(), Link.Listener {
         val f = fader ?: return
         fader = null
         f.exo?.let { it.stop(); it.clearMediaItems() }
-        f.web?.let { it.evaluateJavascript("stopVideo()", null); it.alpha = 0f }
+        f.web?.let { it.evaluateJavascript("stopVideo()", null); it.visibility = View.GONE }
         fadeIn = 1f
-        web.alpha = 1f
+        updateOverlay()
         applyVolume()
     }
 
@@ -586,9 +592,8 @@ class MainActivity : Activity(), Link.Listener {
             player.volume = newV / 100f
             if (kind == "youtube") web.evaluateJavascript("volume($newV, $muted)", null)
         }
-        // a imagem também passa de uma pra outra
-        f.web?.alpha = 1f - t
-        if (kind == "youtube") web.alpha = t
+        // quando a nova começa, a imagem dela aparece por cima da antiga
+        if (kind == "youtube" && t > 0f && web.visibility != View.VISIBLE) web.visibility = View.VISIBLE
         if (t >= 1f || now - f.since > fadeMs + 20_000) endFade()
     }
 
@@ -705,7 +710,7 @@ class MainActivity : Activity(), Link.Listener {
         overlay.visibility = if (showVideo) View.GONE else View.VISIBLE
         footer.visibility = overlay.visibility
         playerView.visibility = if (kind == "media") View.VISIBLE else View.GONE
-        web.visibility = if (kind == "youtube") View.VISIBLE else View.INVISIBLE
+        web.visibility = if (kind == "youtube" && !(fader != null && fadeIn <= 0f)) View.VISIBLE else View.INVISIBLE
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
         footer.text = "TV: $myName  ·  versão $ver"
     }
