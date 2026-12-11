@@ -374,7 +374,7 @@ class MainActivity : Activity(), Link.Listener {
         party = PartyPanel(this)
         root.addView(party, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
-        // DJ IA: bonequinho que fala a música de agora e a próxima
+        // DJ da Festa: bonequinho que fala a música de agora e a próxima
         dj = DjOverlay(this) { talking -> duck = if (talking) 0.25f else 1f; applyVolume() }
         root.addView(dj, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 

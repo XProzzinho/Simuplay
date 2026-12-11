@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * DJ IA na TV: quando começa uma música, o bonequinho aparece embaixo,
+ * DJ da Festa na TV: quando começa uma música, o bonequinho aparece embaixo,
  * fala qual música é e qual vem depois, e abaixa o som enquanto fala.
  */
 class DjOverlay(ctx: Context, private val onDuck: (Boolean) -> Unit) : FrameLayout(ctx) {
@@ -53,7 +53,7 @@ class DjOverlay(ctx: Context, private val onDuck: (Boolean) -> Unit) : FrameLayo
         card.addView(mascot, LinearLayout.LayoutParams(dp(120), dp(120)))
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, 0, 0) }
         col.addView(TextView(ctx).apply {
-            text = "🎧  DJ IA"; textSize = 14f; setTextColor(Color.parseColor("#0891B2")); typeface = Typeface.DEFAULT_BOLD
+            text = "🎧  DJ da Festa"; textSize = 14f; setTextColor(Color.parseColor("#0891B2")); typeface = Typeface.DEFAULT_BOLD
         })
         col.addView(nowText); col.addView(byText); col.addView(nextText)
         card.addView(col, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
