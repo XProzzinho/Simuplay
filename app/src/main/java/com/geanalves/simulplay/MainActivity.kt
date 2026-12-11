@@ -119,6 +119,8 @@ class MainActivity : Activity(), Link.Listener {
         ?: "${Build.MANUFACTURER} ${Build.MODEL}"
     private var volume = 1f
     private var muted = false
+    private var duck = 1f
+    private lateinit var dj: DjOverlay
     private lateinit var osd: TextView
     private lateinit var party: PartyPanel
     // espelhar a tela do celular
@@ -190,6 +192,7 @@ class MainActivity : Activity(), Link.Listener {
         link.stop()
         audio.stop()
         player.release()
+        if (::dj.isInitialized) dj.release()
         web.destroy()
         super.onDestroy()
     }
@@ -371,6 +374,10 @@ class MainActivity : Activity(), Link.Listener {
         party = PartyPanel(this)
         root.addView(party, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
+        // DJ IA: bonequinho que fala a música de agora e a próxima
+        dj = DjOverlay(this) { talking -> duck = if (talking) 0.25f else 1f; applyVolume() }
+        root.addView(dj, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+
         // aviso rápido (volume, controle remoto)
         osd = TextView(this).apply {
             textSize = 20f; setTextColor(INK); typeface = Typeface.DEFAULT_BOLD
@@ -492,10 +499,10 @@ class MainActivity : Activity(), Link.Listener {
     }
 
     private fun applyVolume() {
-        val v = if (muted) 0f else volume
+        val v = if (muted) 0f else volume * duck
         player.volume = v
         audio.volume = v
-        if (::web.isInitialized) web.evaluateJavascript("volume(${(volume * 100).toInt()}, $muted)", null)
+        if (::web.isInitialized) web.evaluateJavascript("volume(${(volume * duck * 100).toInt()}, $muted)", null)
     }
 
     /** controle remoto da TV: manda o comando pro celular, que comanda todas as TVs juntas */
@@ -686,6 +693,7 @@ class MainActivity : Activity(), Link.Listener {
                 player.trackSelectionParameters = b.build()
             }
             "party" -> party.update(j)
+            "dj" -> if (::dj.isInitialized) dj.play(j, host, Proto.HTTP_PORT)
             "mirror" -> setMirror(j.optBoolean("on"), j.optInt("w"), j.optInt("h"), j.optInt("delay", 300))
             "audio" -> {
                 val h = host ?: return
