@@ -56,7 +56,30 @@ class MainActivity : Activity(), Link.Listener {
     private lateinit var link: Link
     private lateinit var player: ExoPlayer
     private lateinit var playerView: PlayerView
-    private lateinit var web: WebView
+    private lateinit var web: YtWebView
+    private lateinit var webAlt: YtWebView        // segundo YouTube: usado na passagem de uma música pra outra
+    private var playerAlt: ExoPlayer? = null      // segundo player de arquivo, idem
+
+    /** passagem sem pausa: a música antiga vai abaixando enquanto a nova sobe */
+    private class Fader(val web: YtWebView?, val exo: ExoPlayer?, val since: Long)
+    private var fader: Fader? = null
+    private var fadeMs = 5000L
+    private var fadeIn = 1f
+    private var lastNewVol = -1
+    private var lastOldVol = -1
+
+    /** WebView do YouTube que não pausa quando fica escondida (precisa tocar por baixo na passagem) */
+    inner class YtWebView : WebView(this@MainActivity) {
+        var ready = false
+        var pending: String? = null
+        var loaded = false
+        override fun onWindowVisibilityChanged(visibility: Int) {
+            if (visibility != View.GONE) super.onWindowVisibilityChanged(View.VISIBLE)
+        }
+        override fun onVisibilityChanged(changedView: View, visibility: Int) {
+            super.onVisibilityChanged(changedView, View.VISIBLE)
+        }
+    }
     private lateinit var overlay: LinearLayout
     private lateinit var statusText: TextView
     private lateinit var titleText: TextView
@@ -99,7 +122,6 @@ class MainActivity : Activity(), Link.Listener {
     private var ytPos = 0L
     private var ytPosAt = 0L
     private var ytDur = 0L
-    private var ytLoaded = false
     // sincronia suave do YouTube (acelera/desacelera em vez de pular)
     private var ytRates = listOf(1.0)
     private var ytRate = 1.0
@@ -108,8 +130,6 @@ class MainActivity : Activity(), Link.Listener {
     private var ytLastStamp = 0L
     private val ytDiffs = ArrayDeque<Long>()
     private var ytCorrectAfter = 0L
-    private var ytPageReady = false
-    private var ytPending: String? = null
     private var ytPrimed = false
     private var ytHoldUntil = 0L
 
@@ -120,7 +140,6 @@ class MainActivity : Activity(), Link.Listener {
     private var volume = 1f
     private var muted = false
     private var duck = 1f
-    private lateinit var dj: DjOverlay
     private lateinit var osd: TextView
     private lateinit var party: PartyPanel
     // espelhar a tela do celular
@@ -136,41 +155,8 @@ class MainActivity : Activity(), Link.Listener {
         setContentView(buildUi())
         hideSystemBars()
 
-        // guarda mais vídeo/música carregado antes de tocar e depois de uma travada (menos travadinhas)
-        val load = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            .setBufferDurationsMs(30_000, 90_000, 2_500, 5_000)
-            .build()
-        player = ExoPlayer.Builder(this).setLoadControl(load).build()
-        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
-            .setPreferredTextLanguage("pt")
-            .setPreferredAudioLanguages("pt", "por")
-            .build()
-        player.setAudioAttributes(
-            androidx.media3.common.AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
-            false,
-        )
+        player = makePlayer()
         playerView.player = player
-        player.addListener(object : Player.Listener {
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                hasVideo = videoSize.width > 0
-                updateOverlay()
-            }
-            override fun onPlayerError(error: PlaybackException) {
-                // detalhe do erro (ex.: 403 = o servidor recusou a TV)
-                var http = 0
-                var c: Throwable? = error.cause
-                while (c != null) {
-                    if (c is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) { http = c.responseCode; break }
-                    c = c.cause
-                }
-                link.send(JSONObject().put("t", "error").put("id", currentId).put("code", error.errorCode)
-                    .put("http", http).put("name", error.errorCodeName)
-                    .put("msg", "não consegui tocar (${error.errorCodeName}${if (http > 0) " $http" else ""})"))
-                statusText.text = "Não consegui abrir esse vídeo" +
-                    (if (http > 0) " (o servidor respondeu $http)" else " (${error.errorCodeName})")
-            }
-        })
 
         audio = AudioReceiver({ link.offset }, { adjMs })
         mirror = MirrorReceiver({ link.offset }, { adjMs })
@@ -192,8 +178,9 @@ class MainActivity : Activity(), Link.Listener {
         link.stop()
         audio.stop()
         player.release()
-        if (::dj.isInitialized) dj.release()
         web.destroy()
+        webAlt.destroy()
+        playerAlt?.release()
         super.onDestroy()
     }
 
@@ -216,24 +203,9 @@ class MainActivity : Activity(), Link.Listener {
         }
         root.addView(playerView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
-        web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            setBackgroundColor(Color.BLACK)
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    ytPageReady = true
-                    evaluateJavascript("volume(${(volume * 100).toInt()}, $muted)", null)
-                    ytPending?.let { evaluateJavascript("load('$it')", null) }
-                    ytPending = null
-                }
-            }
-            addJavascriptInterface(YtBridge(), "Android")
-            isFocusable = false
-            visibility = View.GONE
-        }
+        web = makeYtWeb()
+        webAlt = makeYtWeb().apply { alpha = 0f }
+        root.addView(webAlt, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         val d = resources.displayMetrics.density
@@ -374,9 +346,6 @@ class MainActivity : Activity(), Link.Listener {
         party = PartyPanel(this)
         root.addView(party, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
-        // DJ da Festa: bonequinho que fala a música de agora e a próxima
-        dj = DjOverlay(this) { talking -> duck = if (talking) 0.25f else 1f; applyVolume() }
-        root.addView(dj, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         // aviso rápido (volume, controle remoto)
         osd = TextView(this).apply {
@@ -498,11 +467,136 @@ class MainActivity : Activity(), Link.Listener {
         }.start()
     }
 
+    private fun makeYtWeb(): YtWebView = YtWebView().apply {
+        val me = this
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.mediaPlaybackRequiresUserGesture = false
+        setBackgroundColor(Color.BLACK)
+        webChromeClient = WebChromeClient()
+        webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                me.ready = true
+                if (me === web) evaluateJavascript("volume(${(volume * fadeIn * 100).toInt()}, $muted)", null)
+                me.pending?.let { evaluateJavascript("load('$it')", null) }
+                me.pending = null
+            }
+        }
+        addJavascriptInterface(YtBridge(me), "Android")
+        isFocusable = false
+        visibility = View.GONE
+    }
+
+    private fun makePlayer(): ExoPlayer {
+        // guarda mais vídeo/música carregado antes de tocar e depois de uma travada (menos travadinhas)
+        val load = androidx.media3.exoplayer.DefaultLoadControl.Builder()
+            .setBufferDurationsMs(30_000, 90_000, 2_500, 5_000)
+            .build()
+        val p = ExoPlayer.Builder(this).setLoadControl(load).build()
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguage("pt")
+            .setPreferredAudioLanguages("pt", "por")
+            .build()
+        p.setAudioAttributes(
+            androidx.media3.common.AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+            false,
+        )
+        p.addListener(object : Player.Listener {
+            override fun onVideoSizeChanged(videoSize: VideoSize) {
+                if (p !== player) return
+                hasVideo = videoSize.width > 0
+                updateOverlay()
+            }
+            override fun onPlayerError(error: PlaybackException) {
+                if (p !== player) return
+                // detalhe do erro (ex.: 403 = o servidor recusou a TV)
+                var http = 0
+                var c: Throwable? = error.cause
+                while (c != null) {
+                    if (c is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) { http = c.responseCode; break }
+                    c = c.cause
+                }
+                link.send(JSONObject().put("t", "error").put("id", currentId).put("code", error.errorCode)
+                    .put("http", http).put("name", error.errorCodeName)
+                    .put("msg", "não consegui tocar (${error.errorCodeName}${if (http > 0) " $http" else ""})"))
+                statusText.text = "Não consegui abrir esse vídeo" +
+                    (if (http > 0) " (o servidor respondeu $http)" else " (${error.errorCodeName})")
+            }
+        })
+        return p
+    }
+
+    // ------------------------------------------------------------------ passagem (crossfade)
+
+    /** começa a passagem: o player que estava tocando vira o "antigo" e um novo assume */
+    private fun beginFade(ms: Long) {
+        endFade()
+        val playingNow = state?.playing == true
+        if (!playingNow || ms <= 0) return
+        when (kind) {
+            "youtube" -> {
+                val old = web
+                web = webAlt; webAlt = old
+                web.alpha = 0f
+                fader = Fader(old, null, SystemClock.elapsedRealtime())
+            }
+            "media" -> {
+                val old = player
+                player = playerAlt ?: makePlayer()
+                playerAlt = old
+                playerView.player = player
+                fader = Fader(null, old, SystemClock.elapsedRealtime())
+            }
+            else -> return
+        }
+        fadeMs = ms
+        fadeIn = 0f; lastNewVol = -1; lastOldVol = -1
+        kind = "" // o stopMedia não mexe no antigo (ele continua tocando e abaixando)
+    }
+
+    private fun endFade() {
+        val f = fader ?: return
+        fader = null
+        f.exo?.let { it.stop(); it.clearMediaItems() }
+        f.web?.let { it.evaluateJavascript("stopVideo()", null); it.alpha = 0f }
+        fadeIn = 1f
+        web.alpha = 1f
+        applyVolume()
+    }
+
+    private fun fadeTick() {
+        val f = fader ?: return
+        val now = SystemClock.elapsedRealtime()
+        val s = state
+        val phoneNow = if (link.synced) link.phoneNow() - adjMs else Long.MIN_VALUE
+        val t = if (s != null && s.id == currentId && s.playing && phoneNow >= s.at)
+            ((phoneNow - s.at).toFloat() / fadeMs).coerceIn(0f, 1f) else 0f
+        fadeIn = t
+        val base = if (muted) 0f else volume * duck
+        val oldV = (base * (1f - t) * 100).toInt()
+        val newV = (base * t * 100).toInt()
+        if (oldV != lastOldVol) {
+            lastOldVol = oldV
+            f.exo?.volume = oldV / 100f
+            f.web?.evaluateJavascript("volume($oldV, false)", null)
+        }
+        if (newV != lastNewVol) {
+            lastNewVol = newV
+            player.volume = newV / 100f
+            if (kind == "youtube") web.evaluateJavascript("volume($newV, $muted)", null)
+        }
+        // a imagem também passa de uma pra outra
+        f.web?.alpha = 1f - t
+        if (kind == "youtube") web.alpha = t
+        if (t >= 1f || now - f.since > fadeMs + 20_000) endFade()
+    }
+
     private fun applyVolume() {
         val v = if (muted) 0f else volume * duck
-        player.volume = v
+        player.volume = v * fadeIn
         audio.volume = v
-        if (::web.isInitialized) web.evaluateJavascript("volume(${(volume * duck * 100).toInt()}, $muted)", null)
+        if (::web.isInitialized) web.evaluateJavascript("volume(${(volume * duck * fadeIn * 100).toInt()}, $muted)", null)
     }
 
     /** controle remoto da TV: manda o comando pro celular, que comanda todas as TVs juntas */
@@ -639,6 +733,7 @@ class MainActivity : Activity(), Link.Listener {
     }
 
     override fun onDisconnected() {
+        endFade()
         stopMedia()
         audio.stop()
         setMirror(false, 0, 0, 300)
@@ -658,6 +753,7 @@ class MainActivity : Activity(), Link.Listener {
                 }
             }
             "stop" -> {
+                endFade()
                 stopMedia()
                 statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
             }
@@ -693,7 +789,6 @@ class MainActivity : Activity(), Link.Listener {
                 player.trackSelectionParameters = b.build()
             }
             "party" -> party.update(j)
-            "dj" -> if (::dj.isInitialized) dj.play(j, host, Proto.HTTP_PORT)
             "mirror" -> setMirror(j.optBoolean("on"), j.optInt("w"), j.optInt("h"), j.optInt("delay", 300))
             "audio" -> {
                 val h = host ?: return
@@ -716,6 +811,8 @@ class MainActivity : Activity(), Link.Listener {
     }
 
     private fun onLoad(j: JSONObject) {
+        val fade = j.optLong("fade", 0)
+        if (fade > 0) beginFade(fade) else endFade()
         stopMedia()
         currentId = j.optInt("id")
         state = null
@@ -734,15 +831,15 @@ class MainActivity : Activity(), Link.Listener {
         if (kind == "youtube") {
             ytState = -1; ytPos = 0; ytDur = 0
             ytRate = 1.0; ytRateUntil = 0; ytPlayingSince = 0; ytDiffs.clear(); ytCorrectAfter = 0
-            if (!ytLoaded) {
+            if (!web.loaded) {
                 val html = assets.open("yt.html").bufferedReader().readText()
                 // a "origem" identifica o app pro YouTube (sem isso alguns vídeos não abrem)
                 web.loadDataWithBaseURL("https://com.geanalves.simulplay", html, "text/html", "utf-8", null)
-                ytLoaded = true
+                web.loaded = true
             }
             val id = url.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
             ytPrimed = false; ytHoldUntil = 0
-            if (ytPageReady) web.evaluateJavascript("load('$id')", null) else ytPending = id
+            if (web.ready) web.evaluateJavascript("load('$id')", null) else web.pending = id
         } else {
             // cabeçalhos que o site exige (Referer, cookies...)
             val headers = mutableMapOf<String, String>()
@@ -798,6 +895,7 @@ class MainActivity : Activity(), Link.Listener {
     private val tick = object : Runnable {
         override fun run() {
             try {
+                fadeTick()
                 if (kind == "media") syncMedia() else if (kind == "youtube") syncYoutube()
                 if (++tickN % 5 == 0) updateNowUi()
             } catch (_: Exception) {}
@@ -968,11 +1066,12 @@ class MainActivity : Activity(), Link.Listener {
         web.evaluateJavascript("rate($r)", null)
     }
 
-    inner class YtBridge {
+    inner class YtBridge(private val owner: YtWebView) {
         @JavascriptInterface
         fun onState(st: Int, posMs: Double, durMs: Double) {
             val t = SystemClock.elapsedRealtime()
             ui.post {
+                if (owner !== web) return@post
                 ytState = st
                 ytPos = posMs.toLong()
                 ytPosAt = t
@@ -981,11 +1080,12 @@ class MainActivity : Activity(), Link.Listener {
         }
 
         @JavascriptInterface
-        fun onPrimed() { ui.post { ytPrimed = true } }
+        fun onPrimed() { ui.post { if (owner === web) ytPrimed = true } }
 
         @JavascriptInterface
         fun onRates(json: String) {
             ui.post {
+                if (owner !== web) return@post
                 try {
                     val a = org.json.JSONArray(json)
                     ytRates = (0 until a.length()).map { a.getDouble(it) }
@@ -996,6 +1096,7 @@ class MainActivity : Activity(), Link.Listener {
         @JavascriptInterface
         fun onError(code: String) {
             ui.post {
+                if (owner !== web) return@post
                 val msg = when (code) {
                     "101", "150", "152", "153" -> "o dono do vídeo não deixa tocar fora do YouTube"
                     "100" -> "vídeo não encontrado"
