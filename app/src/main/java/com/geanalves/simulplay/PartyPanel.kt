@@ -226,11 +226,22 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         radio.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.TRANSPARENT, Color.argb(215, 8, 6, 20), Color.argb(240, 8, 6, 20)))
         val rRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(dp(27), dp(34), dp(27), dp(18)) }
-        rCover.background = GradientDrawable().apply { setColor(Color.parseColor("#E11D48")); cornerRadius = dp(12).toFloat() }
-        rCover.clipToOutline = true
-        rCover.elevation = dp(10).toFloat()
-        rRow.addView(rCover, LinearLayout.LayoutParams(dp(86), dp(86)))
-        val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), 0) }
+        // esquerda: o QR (no lugar da capa) e as frases passando embaixo dele
+        val qrCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val qrBox = FrameLayout(ctx).apply {
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() }
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            elevation = dp(10).toFloat()
+            addView(rQr, FrameLayout.LayoutParams(dp(104), dp(104)))
+        }
+        qrCol.addView(qrBox)
+        rQrLabel.textSize = 12f; rQrLabel.setTextColor(Color.parseColor("#FDE68A")); rQrLabel.typeface = Typeface.DEFAULT_BOLD
+        rQrLabel.gravity = Gravity.CENTER; rQrLabel.maxLines = 2; rQrLabel.letterSpacing = 0.03f
+        rQrLabel.setShadowLayer(dp(4).toFloat(), 0f, 0f, Color.BLACK)
+        rQrLabel.setPadding(0, dp(6), 0, 0)
+        qrCol.addView(rQrLabel, LinearLayout.LayoutParams(dp(190), LayoutParams.WRAP_CONTENT))
+        rRow.addView(qrCol)
+        val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(16), dp(20)) }
         val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(rEq, LinearLayout.LayoutParams(dp(20), dp(16)))
         top.addView(text("TOCANDO AGORA", 11f, Color.parseColor("#A5F3FC"), true).apply { letterSpacing = 0.06f; setPadding(dp(8), 0, dp(10), 0) })
@@ -259,18 +270,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rNextCol.addView(text("A SEGUIR", 11f, Color.parseColor("#A5F3FC"), true).apply { letterSpacing = 0.06f; setPadding(0, 0, 0, dp(6)) })
         rNext.orientation = LinearLayout.HORIZONTAL
         rNextCol.addView(rNext)
-        rRow.addView(rNextCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(16) })
-        val qrCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        val qrBox = FrameLayout(ctx).apply {
-            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat() }
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            addView(rQr, FrameLayout.LayoutParams(dp(74), dp(74)))
-        }
-        qrCol.addView(qrBox)
-        rQrLabel.textSize = 10f; rQrLabel.setTextColor(Color.WHITE); rQrLabel.typeface = Typeface.DEFAULT_BOLD; rQrLabel.gravity = Gravity.CENTER
-        rQrLabel.setPadding(0, dp(4), 0, 0)
-        qrCol.addView(rQrLabel)
-        rRow.addView(qrCol)
+        rRow.addView(rNextCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         radio.addView(rRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
         radio.visibility = if (radioOn) View.VISIBLE else View.GONE
         addView(radio, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
@@ -452,7 +452,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rPos = now.optLong("pos"); rDur = now.optLong("dur"); rAt = android.os.SystemClock.elapsedRealtime(); rPlaying = now.optBoolean("playing", true)
         rEq.on = rPlaying; rEq.invalidate()
         val ck = now.optString("thumb") + now.optString("title") + covers.size
-        if (ck != rCoverKey) { rCoverKey = ck; rCover.removeAllViews(); rCover.addView(cover(now, 86, 12), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
+        rCoverKey = ck
         val items = j.optJSONArray("items")
         val nk = buildString { for (k in 0 until minOf(3, items?.length() ?: 0)) items!!.optJSONObject(k)?.let { append(it.optString("title")).append('|') }; append(covers.size) }
         if (nk != rNextKey) {
@@ -490,13 +490,33 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rFill.requestLayout()
     }
 
-    /** QR da barra: troca entre Wi-Fi e música a cada 10 s (só música se o Wi-Fi não estiver configurado) */
+    /** QR da barra: troca entre Wi-Fi e música a cada 10 s (só música se o Wi-Fi não estiver configurado);
+     *  embaixo dele vão passando as frases, uma a cada 6 s */
     private fun syncRadioQr() {
         val wifi = qrWifiBmp
         val showWifi = wifi != null && (System.currentTimeMillis() / 10_000) % 2 == 0L
         val bmp = if (showWifi) wifi else qrPartyBmp
         if (rQr.tag !== bmp) { rQr.tag = bmp; rQr.setImageBitmap(bmp) }
-        rQrLabel.text = if (showWifi) "📶 Wi-Fi" else "🎵 Peça a sua"
+        val txt = if (showWifi) "📶 ENTRE NO WI-FI DA FESTA" else PHRASES[((System.currentTimeMillis() / 6_000) % PHRASES.size).toInt()]
+        if (rQrLabel.text.toString() != txt) {
+            rQrLabel.animate().cancel()
+            if (rQrLabel.text.isNullOrEmpty()) rQrLabel.text = txt
+            else rQrLabel.animate().alpha(0f).setDuration(250).withEndAction {
+                rQrLabel.text = txt; rQrLabel.animate().alpha(1f).setDuration(250).start()
+            }.start()
+        }
+    }
+
+    private companion object Frases {
+        /** frases que passam embaixo do QR (uma de cada vez) */
+        val PHRASES = listOf(
+            "NÃO GOSTOU DA MÚSICA? A CULPA É SUA.",
+            "A PISTA É SUA: ESCOLHA O HIT.",
+            "AQUI TODO MUNDO É DJ.",
+            "SEM FILA NO DJ: ESCANEIE E TOQUE.",
+            "ESCANEOU, TOCOU. VOCÊ É O DJ!",
+            "VOCÊ NO COMANDO DO SOM",
+        )
     }
 
     private fun fmtClock(ms: Long): String { val s = ms / 1000; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
