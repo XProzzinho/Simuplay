@@ -70,6 +70,10 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
     private var infoShown = true
     private val banner = TextView(ctx)
+    // ranking da festa: aparece 15 s a cada 5 minutos
+    private val rankCard = LinearLayout(ctx)
+    private var rankKey = ""
+    private var hasRank = false
     private var lastSeq = -1
     private var forceUntil = 0L
     private var newIdx = -1
@@ -93,7 +97,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private fun build() {
         val ctx = context
         removeAllViews(); pill.removeAllViews(); side.removeAllViews(); list.removeAllViews(); qrCard.removeAllViews(); idleView.removeAllViews()
-        for (v in listOf<View>(qr, qrBig, pillAvatar, pillText, pillNext, leftText, list, banner, pill, side, qrCard, idleView))
+        for (v in listOf<View>(qr, qrBig, pillAvatar, pillText, pillNext, leftText, list, banner, pill, side, qrCard, idleView, rankCard))
             (v.parent as? android.view.ViewGroup)?.removeView(v)
         // fundo animado (só quando não tem vídeo passando)
         bg.style = style
@@ -183,6 +187,19 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         idleView.visibility = if (idle) View.VISIBLE else View.GONE
         addView(idleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
+        // ranking da festa (em cima, à esquerda)
+        rankCard.orientation = LinearLayout.VERTICAL
+        rankCard.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.argb(235, 76, 29, 149), Color.argb(235, 15, 23, 42))).apply {
+            cornerRadius = dp(20).toFloat(); setStroke(dp(2), Color.parseColor("#FACC15"))
+        }
+        rankCard.setPadding(dp(18), dp(14), dp(22), dp(14))
+        rankCard.visibility = View.GONE
+        rankKey = ""
+        addView(rankCard, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
+            topMargin = dp(24); leftMargin = dp(27)
+        })
+
         // aviso de pedido novo (em cima, no meio)
         banner.textSize = 16f; banner.setTextColor(Color.WHITE); banner.typeface = Typeface.DEFAULT_BOLD
         banner.background = round(th.bannerBg, if (style == "laser") 6 else 999, th.bannerStroke)
@@ -212,6 +229,38 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     }
 
     /** com vídeo passando o fundo some e fica só o vídeo por trás */
+    private fun fillRank(r: JSONObject?) {
+        val ppl = r?.optJSONArray("people"); val songs = r?.optJSONArray("songs")
+        val key = r?.toString() ?: ""
+        if (key == rankKey) return
+        rankKey = key
+        hasRank = (ppl?.length() ?: 0) >= 2 || (songs?.length() ?: 0) >= 1
+        rankCard.removeAllViews()
+        if (!hasRank) { rankCard.visibility = View.GONE; return }
+        rankCard.addView(text("🏆  RANKING DA FESTA", 16f, Color.parseColor("#FACC15"), true))
+        val cols = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(8), 0, 0) }
+        val medals = listOf("🥇", "🥈", "🥉")
+        if ((ppl?.length() ?: 0) > 0) {
+            val c = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            c.addView(text("Quem mais pediu", 12f, Color.parseColor("#C4B5FD"), true))
+            for (i in 0 until ppl!!.length()) {
+                val o = ppl.getJSONObject(i); val n = o.optInt("c")
+                c.addView(text("${medals[i]} ${o.optString("n")} · $n música${if (n == 1) "" else "s"}", 15f, Color.WHITE, i == 0).apply { maxWidth = dp(260) })
+            }
+            cols.addView(c)
+        }
+        if ((songs?.length() ?: 0) > 0) {
+            val c = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(if (cols.childCount > 0) dp(28) else 0, 0, 0, 0) }
+            c.addView(text("Mais curtidas", 12f, Color.parseColor("#C4B5FD"), true))
+            for (i in 0 until songs!!.length()) {
+                val o = songs.getJSONObject(i)
+                c.addView(text("👍 ${o.optInt("l")}  ${o.optString("t")}", 15f, Color.WHITE, i == 0).apply { maxWidth = dp(320) })
+            }
+            cols.addView(c)
+        }
+        rankCard.addView(cols)
+    }
+
     /** nada tocando: mostra a tela de espera com o QR grande (e esconde o resto) */
     private fun setIdle(on: Boolean) {
         if (on == idle) { if (on) { pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE }; return }
@@ -350,6 +399,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             try { qrBig.setImageBitmap(makeQr(url, 512)) } catch (_: Exception) {}
         }
         setIdle(j.optBoolean("idle") && url.isNotBlank())
+        fillRank(j.optJSONObject("rank"))
     }
 
     /** cartão grande: a próxima música, com capa e contagem */
@@ -372,7 +422,10 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         col.addView(text(if (mine) "PEDIDO NOVO · PRÓXIMA" else "PRÓXIMA MÚSICA", 11f, Color.parseColor("#CFFAFE"), true))
         col.addView(text(it.optString("title"), 17f, Color.WHITE, true).apply { isSingleLine = false; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
         val by = it.optString("by")
-        if (by.isNotBlank()) col.addView(text("pedido de $by", 12f, Color.parseColor("#F5D0FE"), true))
+        val likes = it.optInt("likes")
+        val byLine = listOfNotNull(if (by.isNotBlank()) (if (by == "DJ da Festa") "🎧 DJ automático" else "pedido de $by") else null,
+            if (likes > 0) "👍 $likes" else null).joinToString("  ·  ")
+        if (byLine.isNotBlank()) col.addView(text(byLine, 12f, Color.parseColor("#F5D0FE"), true))
         col.addView(text("em ${fmt(it.optLong("in"))}", 22f, Color.WHITE, true).also { tv -> timeViews += Triple(tv, bigIdx, "") })
         c.addView(col, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         return c
@@ -450,6 +503,13 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun applyCycle(now: Boolean) {
+        // ranking: 15 s a cada 5 minutos (todas as TVs juntas)
+        val showRank = hasRank && !idle && (System.currentTimeMillis() / 1000) % 300 in 150 until 165
+        if (showRank != (rankCard.visibility == View.VISIBLE)) {
+            rankCard.animate().cancel()
+            if (showRank) { rankCard.visibility = View.VISIBLE; rankCard.alpha = 0f; rankCard.animate().alpha(1f).setDuration(400).start() }
+            else rankCard.animate().alpha(0f).setDuration(400).withEndAction { rankCard.visibility = View.GONE }.start()
+        }
         if (idle) { side.visibility = View.GONE; return }
         val t = android.os.SystemClock.elapsedRealtime()
         // explicação do QR code: aparece 20 s a cada 2 minutos (o QR fica sempre)
