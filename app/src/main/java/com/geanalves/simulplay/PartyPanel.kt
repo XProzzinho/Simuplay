@@ -71,6 +71,9 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var newIdx = -1
     private var listShown = true
     private var last: JSONObject? = null
+    private var listKey = ""
+    private val timeViews = mutableListOf<Triple<TextView, Int, String>>()
+    private val bigIdx = 0
 
     private val avatarColors = listOf(
         "#FCE7F3" to "#9D174D", "#E0E7FF" to "#3730A3", "#CCFBF1" to "#115E59",
@@ -249,27 +252,40 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             if (count > 3) "+ ${count - 3} na fila" else null,
             if (left > 0) "fila: ${(left + 59_999) / 60_000} min" else null,
         ).joinToString("  ·  ")
-        list.removeAllViews()
         val highlight = if (android.os.SystemClock.elapsedRealtime() < forceUntil) newIdx else -1
-        if (n == 0) {
-            list.addView(bigCard(null, false))
+        // só redesenha o cartão quando a fila muda; senão atualiza só os tempos (Fire Stick agradece)
+        val key = buildString {
+            append(highlight).append('|')
+            for (k in 0 until minOf(n, 3)) items!!.optJSONObject(k)?.let { append(it.optString("title")).append(it.optString("by")).append(it.optString("thumb")).append('|') }
+            if (highlight >= 3) append(highlight)
+            append(covers.size)
+        }
+        if (key == listKey && timeViews.isNotEmpty()) {
+            timeViews.forEach { (tv, idx, prefix) -> items?.optJSONObject(idx)?.let { tv.text = prefix + "em ${fmt(it.optLong("in"))}" } }
         } else {
-            list.addView(bigCard(items!!.getJSONObject(0), highlight == 0))
-            // as duas de depois, pequenas; um pedido novo mais pro fim aparece no lugar da segunda
-            val small = mutableListOf<Int>()
-            if (n > 1) small += 1
-            if (highlight >= 2) small += highlight else if (n > 2) small += 2
-            if (small.isNotEmpty()) {
-                val rowL = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-                small.forEachIndexed { k, idx ->
-                    val o = items.optJSONObject(idx) ?: j.optJSONObject("new")?.let { nw ->
-                        JSONObject().put("title", nw.optString("title")).put("by", nw.optString("by")).put("in", nw.optLong("in"))
-                    } ?: return@forEachIndexed
-                    rowL.addView(smallCard(idx, o, highlight == idx), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
-                        if (k > 0) leftMargin = dp(8)
-                    })
+            listKey = key
+            timeViews.clear()
+            list.removeAllViews()
+            if (n == 0) {
+                list.addView(bigCard(null, false))
+            } else {
+                list.addView(bigCard(items!!.getJSONObject(0), highlight == 0))
+                // as duas de depois, pequenas; um pedido novo mais pro fim aparece no lugar da segunda
+                val small = mutableListOf<Int>()
+                if (n > 1) small += 1
+                if (highlight >= 2) small += highlight else if (n > 2) small += 2
+                if (small.isNotEmpty()) {
+                    val rowL = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                    small.forEachIndexed { k, idx ->
+                        val o = items.optJSONObject(idx) ?: j.optJSONObject("new")?.let { nw ->
+                            JSONObject().put("title", nw.optString("title")).put("by", nw.optString("by")).put("in", nw.optLong("in"))
+                        } ?: return@forEachIndexed
+                        rowL.addView(smallCard(idx, o, highlight == idx), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (k > 0) leftMargin = dp(8)
+                        })
+                    }
+                    list.addView(rowL, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
                 }
-                list.addView(rowL, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             }
         }
 
@@ -301,7 +317,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         col.addView(text(it.optString("title"), 17f, Color.WHITE, true).apply { isSingleLine = false; maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
         val by = it.optString("by")
         if (by.isNotBlank()) col.addView(text("pedido de $by", 12f, Color.parseColor("#F5D0FE"), true))
-        col.addView(text("em ${fmt(it.optLong("in"))}", 22f, Color.WHITE, true))
+        col.addView(text("em ${fmt(it.optLong("in"))}", 22f, Color.WHITE, true).also { tv -> timeViews += Triple(tv, bigIdx, "") })
         c.addView(col, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         return c
     }
@@ -317,8 +333,9 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         c.addView(cover(it, 44, 10), LinearLayout.LayoutParams(dp(44), dp(44)))
         val col = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
         col.addView(text(it.optString("title"), 12f, Color.WHITE, true))
-        col.addView(text((if (mine) "pedido novo · " else "${i + 1}ª · ") + "em ${fmt(it.optLong("in"))}", 11f,
-            if (mine) Color.parseColor("#F5D0FE") else Color.parseColor("#CBD5E1"), mine))
+        val prefix = if (mine) "pedido novo · " else "${i + 1}ª · "
+        col.addView(text(prefix + "em ${fmt(it.optLong("in"))}", 11f,
+            if (mine) Color.parseColor("#F5D0FE") else Color.parseColor("#CBD5E1"), mine).also { tv -> timeViews += Triple(tv, i, prefix) })
         c.addView(col, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         return c
     }

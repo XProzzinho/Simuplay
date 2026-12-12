@@ -564,8 +564,14 @@ class MainActivity : Activity(), Link.Listener {
     private fun endFade() {
         val f = fader ?: return
         fader = null
-        f.exo?.let { it.stop(); it.clearMediaItems() }
-        f.web?.let { it.evaluateJavascript("stopVideo()", null); it.visibility = View.GONE }
+        f.exo?.let { it.stop(); it.clearMediaItems(); if (it === playerAlt) { it.release(); playerAlt = null } }
+        f.web?.let {
+            // libera o player antigo (Fire Stick é fraco: dois YouTubes carregados deixam lento)
+            it.evaluateJavascript("stopVideo()", null)
+            it.visibility = View.GONE
+            it.loadUrl("about:blank")
+            it.loaded = false; it.ready = false; it.pending = null
+        }
         fadeIn = 1f
         updateOverlay()
         applyVolume()
