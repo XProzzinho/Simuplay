@@ -74,6 +74,18 @@
   .ai-tips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .ai-tips span{font-size:13px;background:rgba(34,211,238,.12);color:#A5F3FC;padding:7px 12px;border-radius:14px;cursor:pointer;border:1px solid rgba(34,211,238,.3)}
   .ai-busy{opacity:.6;pointer-events:none}
+  .res{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .res .ai-res{cursor:default}
+  .res .add{border:0;cursor:pointer;font:inherit;font-size:20px}
+  .res .add.done{background:#16A34A;font-size:18px}
+  .res .add.busy{opacity:.5}
+  .res .err{display:block;color:#FCA5A5;font-size:12px;margin-top:3px}
+  .searching{color:var(--soft);font-size:14px;padding:8px 2px}
+  [hidden]{display:none!important}
+  .qclear{width:auto;flex:none;margin:0;background:none;border:0;color:#A5AECB;font-size:20px;padding:6px;cursor:pointer;box-shadow:none}
+  .field input[type=search]{-webkit-appearance:none;appearance:none}
+  .field input[type=search]::-webkit-search-cancel-button{display:none}
+  .res .add{width:40px;height:40px;padding:0;margin:0 0 0 auto;line-height:1;display:grid;place-items:center;box-shadow:none}
   .ai-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
   .ai-res{display:flex;gap:10px;align-items:center;width:100%;margin:0;padding:6px;text-align:left;background:rgba(15,14,36,.7);color:var(--ink);border:1px solid var(--line);border-radius:14px;font:inherit;font-size:14px;font-weight:400;cursor:pointer}
   .ai-res img{width:112px;height:63px;object-fit:cover;border-radius:10px;flex:none;background:#1e1b4b}
@@ -118,11 +130,12 @@
         <input id="name" placeholder="Seu nome (aparece na fila)" maxlength="30" autocomplete="name">
       </label>
       <label class="field">
-        <svg width="30" height="22" viewBox="0 0 30 22"><rect width="30" height="22" rx="6" fill="#FF0033"/><path d="M12 6.5v9l7.5-4.5z" fill="#fff"/></svg>
-        <input id="link" placeholder="Cole um link do YouTube ou de um vídeo" inputmode="url">
-        <button class="paste" id="paste" type="button" aria-label="Colar"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/></svg></button>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="link" type="search" placeholder="Procurar música (nome ou cantor)" maxlength="120" enterkeyhint="search" autocomplete="off">
+        <button class="qclear" id="qclear" type="button" aria-label="Limpar" hidden>✕</button>
       </label>
-      <button id="add">Pôr na fila</button>
+      <button id="add" hidden>Pôr na fila</button>
+      <div class="res" id="res"></div>
       <label class="file">📁 Mandar música do meu celular<input type="file" id="file" accept="audio/*,video/*"></label>
       <progress id="prog" max="100" value="0"></progress>
       <div class="msg" id="msg"></div>
@@ -144,21 +157,6 @@
   </div>
   <div class="off" id="off" style="display:none">O modo festa está desligado no celular de quem está transmitindo.</div>
 </main>
-<button class="ai-fab" id="aiFab" aria-label="Pedir música pro DJ da Festa"><svg width="30" height="26" viewBox="0 0 30 26" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M3 10v6M9 6v14M15 2v22M21 7v12M27 10v6"/></svg>DJ</button>
-<div class="ai-dim" id="aiDim"></div>
-<div class="ai-sheet" id="aiSheet">
-  <div class="ai-top"><b>🎧 DJ da Festa</b><button class="ai-close" id="aiClose" type="button" aria-label="Fechar">✕ Fechar</button></div>
-  <div class="ai-head">
-    <div class="ai-say" id="aiSay">Fala ou escreve qual música você quer que o DJ da Festa procura.</div>
-  </div>
-  <div class="ai-row"><input id="aiQ" placeholder="Ex.: toca Evidências do Chitãozinho" maxlength="120" enterkeyhint="search">
-  <button class="ai-mic" id="aiMic" type="button" aria-label="Falar o pedido">🎤</button></div>
-  <button id="aiGo">🔎 Procurar</button>
-  <div class="ai-tips" id="aiTips"><span>Evidências Chitãozinho</span><span>Ana Castela</span><span>Henrique e Juliano</span></div>
-  <div class="msg" id="aiMsg"></div>
-  <div class="ai-list" id="aiList"></div>
-  <div class="label" style="margin-top:6px" id="aiTip">Aperta o 🎤 e fala o nome da música.</div>
-</div>
 
 <script>
   var $ = function (id) { return document.getElementById(id); };
@@ -214,11 +212,6 @@
     }).catch(function () {});
   }
 
-  $('paste').onclick = function () {
-    try {
-      navigator.clipboard.readText().then(function (t) { $('link').value = t.trim(); }).catch(function () { $('link').focus(); });
-    } catch (e) { $('link').focus(); }
-  };
 
   $('add').onclick = function () {
     var u = $('link').value.trim();
@@ -226,7 +219,7 @@
     var body = 'u=' + encodeURIComponent(u) + '&n=' + encodeURIComponent($('name').value) + (isOwner ? '&pin=' + encodeURIComponent(pin) : '');
     fetch('/festa/link', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j.ok) { say('Na fila: ' + j.title, true); $('link').value = ''; refresh(); } else say(j.erro || 'Não deu', false); })
+      .then(function (j) { if (j.ok) { say('Na fila: ' + j.title, true); $('link').value = ''; onType(); refresh(); } else say(j.erro || 'Não deu', false); })
       .catch(function () { say('Sem conexão com o celular', false); });
   };
 
@@ -250,85 +243,67 @@
 
 
 
-  function aiSpeak(text) { $('aiSay').textContent = text; }
-  var Rec = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null;
-  $('aiMic').onclick = function () {
-    if (!Rec) { $('aiTip').textContent = 'Aqui não dá pra ouvir direto: aperta o microfone do teclado e fala.'; $('aiQ').focus(); return; }
-    if (rec) { rec.stop(); return; }
-    rec = new Rec(); rec.lang = 'pt-BR'; rec.interimResults = false;
-    $('aiMic').classList.add('on'); $('aiTip').textContent = 'Pode falar…';
-    rec.onresult = function (e) { $('aiQ').value = e.results[0][0].transcript; aiAsk(); };
-    rec.onerror = function () { $('aiTip').textContent = 'Não consegui ouvir aqui. Aperta o microfone do teclado e fala.'; $('aiQ').focus(); };
-    rec.onend = function () { rec = null; $('aiMic').classList.remove('on'); };
-    try { rec.start(); } catch (e) { rec = null; $('aiMic').classList.remove('on'); }
-  };
-  var aiIsOpen = false;
-  function aiOpen(v) {
-    if (v === aiIsOpen) return;
-    aiIsOpen = v;
-    $('aiSheet').classList.toggle('open', v); $('aiDim').classList.toggle('open', v);
-    // o "voltar" do celular fecha a janela em vez de sair da página
-    try { if (v) history.pushState({ dj: 1 }, ''); else if (history.state && history.state.dj) history.back(); } catch (e) {}
-    if (v) setTimeout(function () { $('aiQ').focus(); }, 250);
-    else { try { document.activeElement.blur(); } catch (e) {} }
-  }
-  window.addEventListener('popstate', function () { if (aiIsOpen) { aiIsOpen = false; $('aiSheet').classList.remove('open'); $('aiDim').classList.remove('open'); } });
-  $('aiClose').onclick = function () { aiOpen(false); };
-  $('aiFab').onclick = function () { aiOpen(true); };
-  $('aiDim').onclick = function () { aiOpen(false); };
-  [].forEach.call($('aiTips').children, function (t) { t.onclick = function () { $('aiQ').value = t.textContent; aiAsk(); }; });
-  $('aiQ').addEventListener('keydown', function (e) { if (e.key === 'Enter') aiAsk(); });
-  $('aiGo').onclick = aiAsk;
-  function aiSay(t, ok) { var m = $('aiMsg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+  // ---------------- procurar música: escreve e já aparece; dá pra pôr várias sem fechar nada
   function nice(t) { return t.replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '').split(' | ')[0].trim() || t; }
-  function aiPost(body) {
+  function iaPost(body) {
     return fetch('/festa/ia', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body + '&n=' + encodeURIComponent($('name').value) + (isOwner ? '&pin=' + encodeURIComponent(pin) : '') }).then(function (r) { return r.json(); })
       .then(function (j) { if (j.moved) location.replace(j.moved); return j; });
   }
-  function aiAsk() {
-    var q = $('aiQ').value.trim();
-    if (!q) { aiSpeak('Fala qual música você quer!'); return; }
-    $('aiSheet').classList.add('ai-busy'); aiSay('Procurando “' + q + '”…', true); $('aiList').innerHTML = '';
-    aiPost('q=' + encodeURIComponent(q))
-      .then(function (j) {
-        $('aiSheet').classList.remove('ai-busy');
-        if (j.ok && j.lista && j.lista.length) { aiSay('', true); aiList(j.lista); aiSpeak('Achei essas! Toca na que você quer.'); }
-        else { aiSay('', true); aiSpeak(j.erro || 'Não achei essa. Fala o nome do cantor junto!'); }
-      })
-      .catch(function () { $('aiSheet').classList.remove('ai-busy'); aiSpeak('Perdi a conexão com o celular da festa.'); });
+  var qTimer = null, qLast = '', qSeq = 0, added = {};
+  function isUrl(t) { return /^https?:\/\//i.test(t); }
+  function onType() {
+    var t = $('link').value.trim();
+    $('qclear').hidden = !t;
+    $('add').hidden = !isUrl(t);          // colou um link: aparece o "Pôr na fila"
+    clearTimeout(qTimer);
+    if (isUrl(t) || t.length < 3) { if (!t) { $('res').innerHTML = ''; qLast = ''; } return; }
+    qTimer = setTimeout(function () { search(t); }, 650);
   }
-  function aiList(list) {
-    var box = $('aiList'); box.innerHTML = ''; $('aiTips').hidden = true;
+  function search(t) {
+    if (t === qLast) return;
+    qLast = t; var my = ++qSeq;
+    $('res').innerHTML = '<div class="searching">🔎 Procurando “' + esc(t) + '”…</div>';
+    iaPost('q=' + encodeURIComponent(t)).then(function (j) {
+      if (my !== qSeq) return;
+      if (j.ok && j.lista && j.lista.length) showRes(j.lista);
+      else $('res').innerHTML = '<div class="searching">' + esc(j.erro || 'Não achei. Tenta com o nome do cantor junto.') + '</div>';
+    }).catch(function () { if (my === qSeq) $('res').innerHTML = '<div class="searching">Sem conexão com o celular da festa.</div>'; });
+  }
+  function showRes(list) {
+    var box = $('res'); box.innerHTML = '';
     list.forEach(function (m) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'ai-res';
+      var row = document.createElement('div'); row.className = 'ai-res';
       var img = document.createElement('img'); img.src = m.capa; img.alt = ''; img.loading = 'lazy';
       var txt = document.createElement('div'); txt.style.minWidth = '0';
       var t = document.createElement('b'); t.textContent = m.title;
       var c = document.createElement('small'); c.textContent = (m.canal ? m.canal + ' · ' : '') + m.dur;
-      txt.appendChild(t); txt.appendChild(c);
-      var add = document.createElement('span'); add.className = 'add'; add.textContent = '+';
-      b.appendChild(img); b.appendChild(txt); b.appendChild(add);
-      b.onclick = function () { aiPick(m); };
-      box.appendChild(b);
+      var er = document.createElement('span'); er.className = 'err';
+      txt.appendChild(t); txt.appendChild(c); txt.appendChild(er);
+      var add = document.createElement('button'); add.type = 'button'; add.className = 'add';
+      add.setAttribute('aria-label', 'Pôr na fila');
+      if (added[m.id]) { add.textContent = '✓'; add.classList.add('done'); } else add.textContent = '+';
+      add.onclick = function () {
+        if (add.classList.contains('done') || add.classList.contains('busy')) return;
+        add.classList.add('busy'); er.textContent = '';
+        iaPost('id=' + encodeURIComponent(m.id)).then(function (j) {
+          add.classList.remove('busy');
+          if (j.ok) { added[m.id] = 1; add.textContent = '✓'; add.classList.add('done'); say('🎵 Na fila: ' + nice(j.title), true); refresh(); }
+          else er.textContent = j.erro || 'Não deu pra colocar essa.';
+        }).catch(function () { add.classList.remove('busy'); er.textContent = 'Sem conexão com o celular da festa.'; });
+      };
+      row.appendChild(img); row.appendChild(txt); row.appendChild(add);
+      box.appendChild(row);
     });
   }
-  function aiPick(m) {
-    $('aiSheet').classList.add('ai-busy');
-    aiPost('id=' + encodeURIComponent(m.id))
-      .then(function (j) {
-        $('aiSheet').classList.remove('ai-busy');
-        if (j.ok) {
-          $('aiList').innerHTML = ''; $('aiTips').hidden = false; $('aiQ').value = ''; aiSay('', true); aiSpeak('Fala ou escreve qual música você quer que o DJ da Festa procura.');
-          aiOpen(false);
-          say('🎵 Boa escolha! Na fila: ' + nice(j.title), true);
-          refresh();
-          setTimeout(function () { var q = $('queue'); if (q && q.scrollIntoView) q.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300);
-        }
-        else { aiSpeak(j.erro || 'Não deu pra colocar essa.'); $('aiSheet').scrollTop = 0; }
-      })
-      .catch(function () { $('aiSheet').classList.remove('ai-busy'); aiSpeak('Perdi a conexão com o celular da festa.'); });
-  }
+  $('link').addEventListener('input', onType);
+  $('link').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return;
+    var t = $('link').value.trim();
+    if (isUrl(t)) $('add').click(); else if (t.length >= 2) { clearTimeout(qTimer); qLast = ''; search(t); }
+    $('link').blur();
+  });
+  $('qclear').onclick = function () { $('link').value = ''; onType(); $('link').focus(); };
 
   // curtir e controles do dono (na lista)
   $('queue').addEventListener('click', function (e) {
