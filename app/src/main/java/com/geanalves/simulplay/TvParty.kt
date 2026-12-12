@@ -32,7 +32,35 @@ class TvParty(
     private val lockTv: (Boolean) -> Unit = {},
     /** avisa o celular que algo mudou (senha, ajustes) */
     private val changed: () -> Unit = {},
+    /** manda um pedido pro celular (false = nenhum celular conectado) */
+    private val askPhone: (JSONObject) -> Boolean = { false },
 ) {
+    // ---------------------------------------------------------------- busca pelo celular (reserva)
+
+    private val pendingSearch = java.util.concurrent.ConcurrentHashMap<Int, java.util.concurrent.ArrayBlockingQueue<List<MusicAi.Found>>>()
+    private var searchSeq = 0
+
+    /** a TV não achou: pede pro celular procurar (espera até 12 s) */
+    private fun searchByPhone(q: String): List<MusicAi.Found> {
+        val rid = synchronized(pendingSearch) { ++searchSeq }
+        val box = java.util.concurrent.ArrayBlockingQueue<List<MusicAi.Found>>(1)
+        pendingSearch[rid] = box
+        return try {
+            if (!askPhone(JSONObject().put("t", "search").put("q", q).put("rid", rid))) emptyList()
+            else box.poll(12, java.util.concurrent.TimeUnit.SECONDS) ?: emptyList()
+        } finally { pendingSearch.remove(rid) }
+    }
+
+    /** resposta do celular */
+    fun onSearchResult(j: JSONObject) {
+        val a = j.optJSONArray("list") ?: JSONArray()
+        val list = (0 until a.length()).mapNotNull { i ->
+            a.optJSONObject(i)?.let { MusicAi.Found(it.optString("id"), it.optString("title"), it.optString("canal"), it.optLong("dur")) }
+        }.filter { it.id.length == 11 }
+        MusicAi.remember(list)
+        pendingSearch[j.optInt("rid")]?.offer(list)
+    }
+
     private val prefs = ctx.getSharedPreferences("tvparty", Context.MODE_PRIVATE)
     /** a TV está comandando o que toca (false = o celular mandou algo direto) */
     @Volatile var driving = true; private set
@@ -250,7 +278,8 @@ class TvParty(
                 val skip = synchronized(played) { played.filterValues { System.currentTimeMillis() - it < repeatMs }.keys.toHashSet() }
                 val artist = cur.title.replace(Regex("""\s*[\(\[][^\)\]]*[\)\]]"""), "").substringBefore(" - ").substringBefore(" | ")
                     .trim().split(' ').take(4).joinToString(" ")
-                val found = MusicAi.search("$artist música", 10).filter { it.id !in skip && it.id != cur.id }
+                val found = (try { MusicAi.search("$artist música", 10) } catch (_: Exception) { emptyList() })
+                    .ifEmpty { searchByPhone("$artist música") }.filter { it.id !in skip && it.id != cur.id }
                 found.take(5).randomOrNull()?.let { f ->
                     synchronized(lock) {
                         if (queue.isEmpty()) queue += Song(f.id, f.title.take(80), "DJ da Festa", "auto", f.durMs, auto = true)
@@ -416,8 +445,12 @@ class TvParty(
                 }
                 val pedido = param(b, "q")?.trim()?.take(120) ?: ""
                 if (pedido.isBlank()) { err(out, "Fala qual música você quer", "400 Bad Request"); return }
-                val list = try { MusicAi.findAll(pedido) } catch (_: Exception) { emptyList() }
-                if (list.isEmpty()) { err(out, "Não achei essa música. Tenta com o nome do cantor junto.", "404 Not Found"); return }
+                var list = try { MusicAi.findAll(pedido) } catch (_: Exception) { emptyList() }
+                val why = MusicAi.lastError
+                if (list.isEmpty()) list = searchByPhone(pedido) // a TV não achou: tenta pelo celular
+                if (list.isEmpty()) {
+                    err(out, "Não achei essa música. Tenta com o nome do cantor junto." + (why?.let { " (TV: $it)" } ?: ""), "404 Not Found"); return
+                }
                 val arr = JSONArray()
                 list.forEach { f -> arr.put(JSONObject().put("id", f.id).put("title", f.title).put("canal", f.channel).put("dur", MusicAi.minutes(f.durMs)).put("capa", MusicAi.cover(f.id))) }
                 json(out, JSONObject().put("ok", true).put("lista", arr))

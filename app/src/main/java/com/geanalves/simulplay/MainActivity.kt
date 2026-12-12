@@ -86,6 +86,7 @@ class MainActivity : Activity(), Link.Listener {
             panel = { j -> if (::party.isInitialized) party.update(j) },
             lockTv = { on -> setLocked(on, true) },
             changed = { solo?.let { if (host != null) link.send(it.info()) } },
+            askPhone = { j -> if (host != null) { link.send(j); true } else false },
         ).also { it.locked = { locked }; it.start() }
     }
 
@@ -905,6 +906,7 @@ class MainActivity : Activity(), Link.Listener {
             }
             "party" -> if (solo == null) party.update(j) // a festa da TV manda no painel
             "tvpartycfg" -> solo?.applyCfg(j)
+            "searchres" -> solo?.onSearchResult(j)
             "mirror" -> setMirror(j.optBoolean("on"), j.optInt("w"), j.optInt("h"), j.optInt("delay", 300))
             "audio" -> {
                 val h = host ?: return

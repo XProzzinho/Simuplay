@@ -47,8 +47,17 @@ object MusicAi {
         c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
         c.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
         c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+        val code = c.responseCode
+        if (code !in 200..299) { lastError = "o YouTube respondeu $code"; return emptyList() }
         val html = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        return parse(html).take(max)
+        val r = parse(html)
+        lastError = when {
+            r.isNotEmpty() -> null
+            html.contains("consent.") || html.contains("/sorry/") -> "o YouTube pediu confirmação (${html.length / 1024} KB)"
+            !html.contains("ytInitialData") -> "página do YouTube diferente (${html.length / 1024} KB)"
+            else -> "nenhum vídeo na página (${html.length / 1024} KB)"
+        }
+        return r.take(max)
     }
 
     fun parse(html: String): List<Found> {
@@ -68,7 +77,7 @@ object MusicAi {
                 html.substring(b, end)
             }
         }
-        val root = try { JSONObject(json) } catch (_: Exception) { return emptyList() }
+        val root = try { JSONObject(json) } catch (_: Exception) { return parseLoose(html) }
         val out = mutableListOf<Found>()
         walk(root, out)
         return out.distinctBy { it.id }
@@ -89,6 +98,29 @@ object MusicAi {
         }
         return sb.toString()
     }
+
+    /** último motivo de não ter achado nada (aparece na página da festa) */
+    @Volatile var lastError: String? = null
+
+    /** jeito reserva: acha os vídeos direto no texto, sem montar o JSON inteiro (TV fraca / formato diferente) */
+    fun parseLoose(html: String): List<Found> {
+        val out = mutableListOf<Found>()
+        val re = Regex(""""videoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})"""")
+        for (m in re.findAll(html)) {
+            val chunk = html.substring(m.range.first, minOf(html.length, m.range.first + 8000))
+            val title = Regex(""""title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"""").find(chunk)?.groupValues?.get(1)
+                ?.replace("\\u0026", "&")?.replace("\\\"", "\"") ?: continue
+            val len = Regex(""""lengthText":\{.{0,250}?"simpleText":"([0-9:]+)"""").find(chunk)?.groupValues?.get(1) ?: continue
+            val ms = len.split(':').fold(0L) { acc, p -> acc * 60 + (p.toLongOrNull() ?: 0) } * 1000
+            if (ms <= 0 || ms > 15 * 60_000) continue
+            val ch = Regex(""""ownerText":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"""").find(chunk)?.groupValues?.get(1) ?: ""
+            out += Found(m.groupValues[1], title, ch, ms)
+        }
+        return out.distinctBy { it.id }
+    }
+
+    /** guarda resultados vindos de fora (busca feita pelo celular) pra poder escolher pelo id */
+    fun remember(list: List<Found>) = synchronized(seen) { list.forEach { seen[it.id] = it }; while (seen.size > 80) seen.remove(seen.keys.first()) }
 
     private fun walk(node: Any?, out: MutableList<Found>) {
         when (node) {
@@ -119,7 +151,8 @@ object MusicAi {
     fun findAll(raw: String, max: Int = 6): List<Found> {
         val q = clean(raw)
         if (q.isBlank()) return emptyList()
-        val r = search(q, max).ifEmpty { search("$q música", max) }
+        val r = try { search(q, max).ifEmpty { search("$q música", max) } }
+            catch (e: Exception) { lastError = "a TV não conseguiu falar com o YouTube (${e.javaClass.simpleName})"; emptyList() }
         synchronized(seen) { r.forEach { seen[it.id] = it }; while (seen.size > 80) seen.remove(seen.keys.first()) }
         return r
     }
