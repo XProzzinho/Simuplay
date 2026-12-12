@@ -89,6 +89,10 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val rNextCol = LinearLayout(ctx)
     private val rDivider = View(ctx)
     private val rQr = ImageView(ctx)
+    // fila na lateral (começo de cada música) — fica aqui em cima porque o build() roda no init
+    private val fila = LinearLayout(ctx)
+    private var filaKey = ""
+    private val hideFila = Runnable { hideFilaNow() }
     private var radioOn = false      // tem música da festa tocando com vídeo
     private var radioShown = false   // a barra está na tela (aparece 10 s a cada minuto)
     // com a barra escondida o QR desce pro cartãozinho do canto de baixo
@@ -408,9 +412,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     }
 
     // ---------------------------------------------------------------- fila na lateral (começo de cada música)
-    private val fila = LinearLayout(ctx)
-    private var filaKey = ""
-    private val hideFila = Runnable { hideFilaNow() }
 
     private fun hideFilaNow() {
         if (fila.visibility != View.VISIBLE) return
