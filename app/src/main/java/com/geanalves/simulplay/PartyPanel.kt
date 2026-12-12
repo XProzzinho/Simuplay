@@ -134,6 +134,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var idleQrData = ""
     private var idleWifiData = ""
     private var partyOn = false
+    /** tema de festa da tela inicial (balada, rodeio, verão, palco, disco): a tela é a página do app, sem o fundo de laser */
+    private var webTheme = ""
     /** a tela inicial animada (na MainActivity) quer saber quando o QR muda */
     var onHomeData: (() -> Unit)? = null
 
@@ -142,7 +144,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         val q = if (partyOn) idleQrData else ""
         val w = if (partyOn) idleWifiData else ""
         val link = if (partyOn && idleQrData.isNotEmpty()) qrUrl else ""
-        return "setQr('$q');setWifi('$w', ${JSONObject.quote(wifiName.text.toString())});setLink(${JSONObject.quote(link)});"
+        val theme = if (partyOn) webTheme else ""
+        return "setQr('$q');setWifi('$w', ${JSONObject.quote(wifiName.text.toString())});setLink(${JSONObject.quote(link)});setTheme('$theme');"
     }
     private val rCornerStep = TextView(ctx)
     private var cornerStep = -1
@@ -179,7 +182,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             (v.parent as? android.view.ViewGroup)?.removeView(v)
         // fundo animado (só quando não tem vídeo passando)
         bg.style = style
-        bg.visibility = if (videoOn) View.GONE else View.VISIBLE
+        bg.visibility = if (videoOn || webTheme.isNotEmpty()) View.GONE else View.VISIBLE
         addView(bg, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         // quem pediu a música atual (em cima, à esquerda)
         pill.orientation = LinearLayout.HORIZONTAL
@@ -561,7 +564,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     fun setVideo(on: Boolean) {
         if (on == videoOn) return
         videoOn = on
-        bg.visibility = if (on) View.GONE else View.VISIBLE
+        bg.visibility = if (on || webTheme.isNotEmpty()) View.GONE else View.VISIBLE
         if (!on) bg.invalidate()
         if (on) pill.visibility = View.GONE else last?.let { update(it) }
         last?.let { fillRadio(it) }
@@ -708,6 +711,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     private companion object Frases {
         const val QR_DP = 68
+        /** temas da tela inicial -> cores do painel */
+        val WEB_THEMES = mapOf("balada" to "neon", "rodeio" to "luzes", "verao" to "luzes", "palco" to "luzes", "disco" to "neon")
         val CORNER_STEPS = listOf("📷 1. Aponte a câmera\ndo celular aqui", "🔎 2. Busque e toque\nna sua música", "📺 3. Pronto! Ela toca\naqui na TV")
         const val ROW_DP = 34
         /** frases que passam embaixo do QR (uma de cada vez) */
@@ -749,7 +754,17 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         visibility = View.VISIBLE
         if (!partyOn) { partyOn = true; pushIdleQr() }
         last = j
-        if (j.has("style")) setStyle(j.optString("style"))
+        if (j.has("style")) {
+            val st = j.optString("style")
+            val web = if (st in WEB_THEMES) st else ""
+            if (web != webTheme) {
+                webTheme = web
+                bg.visibility = if (videoOn || web.isNotEmpty()) View.GONE else View.VISIBLE
+                pushIdleQr()
+            }
+            // as cores do painel (fila, barra) seguem o tema mais parecido
+            setStyle(WEB_THEMES[st] ?: st)
+        }
         val nw = j.optJSONObject("new")
         if (nw != null && nw.optInt("seq") != lastSeq) {
             val first = lastSeq == -1

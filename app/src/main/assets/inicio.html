@@ -5,28 +5,110 @@
 html,body{width:100%;height:100%;overflow:hidden;font-family:Roboto,Arial,sans-serif;color:#fff;
  background:radial-gradient(60% 70% at 25% 20%,rgba(219,39,119,.28),transparent 70%),radial-gradient(55% 65% at 85% 85%,rgba(34,211,238,.18),transparent 70%),linear-gradient(160deg,#4C1D95,#1E1B4B 60%,#0F0B24)}
 #stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center}
-h1{position:absolute;top:60px;left:0;right:0;text-align:center;font-size:50px;font-weight:900;letter-spacing:-.01em}
-h1 span{color:#FDE68A}
-.sub{position:absolute;top:128px;left:0;right:0;text-align:center;font-size:22px;color:#DDD6FE}
-.row{position:absolute;top:196px;left:0;right:0;display:flex;justify-content:center;align-items:flex-start;gap:48px}
-.col{display:flex;flex-direction:column;align-items:center}
-.qr{width:330px;height:330px;background:#fff;border-radius:26px;padding:14px;position:relative;box-shadow:0 0 0 5px #A855F7,0 20px 60px rgba(0,0,0,.45)}
-.qr img{width:100%;height:100%;display:block}
-.qr i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:50px}
-.noqr{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:#4C1D95;font-size:28px;font-weight:900;line-height:1.25;padding:34px}
-.cap{margin-top:16px;font-size:22px;font-weight:800}
-.lnk{margin-top:12px;background:rgba(15,8,40,.75);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:9px 20px;font-size:18px;color:#E9D5FF;white-space:nowrap;display:none}
-.lnk b{color:#fff;font-size:22px}
-#wifi{display:none}
-#wifi .qr{width:230px;height:230px;box-shadow:0 0 0 5px #22D3EE,0 20px 60px rgba(0,0,0,.45)}
-#wifi .cap small{display:block;font-size:17px;color:#A5F3FC;font-weight:500;margin-top:4px;text-align:center}
-.steps{display:flex;flex-direction:column;gap:16px;width:380px;margin-top:6px}
-.st{display:flex;gap:16px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:16px 18px}
-.st .n{width:56px;height:56px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:28px;background:linear-gradient(135deg,#7C3AED,#DB2777)}
-.st b{display:block;font-size:22px}.st small{display:block;font-size:16px;color:#DDD6FE;margin-top:3px}
-.foot{position:absolute;left:40px;bottom:26px;font-size:17px;color:rgba(255,255,255,.65)}
-.logo{position:absolute;right:40px;bottom:22px;font-size:22px;font-weight:900}.logo span{color:#A78BFA}
+#stage h1{position:absolute;top:60px;left:0;right:0;text-align:center;font-size:50px;font-weight:900;letter-spacing:-.01em}
+#stage h1 span{color:#FDE68A}
+#stage .sub{position:absolute;top:128px;left:0;right:0;text-align:center;font-size:22px;color:#DDD6FE}
+#stage .row{position:absolute;top:196px;left:0;right:0;display:flex;justify-content:center;align-items:flex-start;gap:48px}
+#stage .col{display:flex;flex-direction:column;align-items:center}
+#stage .qr{width:330px;height:330px;background:#fff;border-radius:26px;padding:14px;position:relative;box-shadow:0 0 0 5px #A855F7,0 20px 60px rgba(0,0,0,.45)}
+#stage .qr img{width:100%;height:100%;display:block}
+#stage .qr i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:50px}
+#stage .noqr{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:#4C1D95;font-size:28px;font-weight:900;line-height:1.25;padding:34px}
+#stage .cap{margin-top:16px;font-size:22px;font-weight:800}
+#stage .lnk{margin-top:12px;background:rgba(15,8,40,.75);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:9px 20px;font-size:18px;color:#E9D5FF;white-space:nowrap;display:none}
+#stage .lnk b{color:#fff;font-size:22px}
+#stage #wifi{display:none}
+#stage #wifi .qr{width:230px;height:230px;box-shadow:0 0 0 5px #22D3EE,0 20px 60px rgba(0,0,0,.45)}
+#stage #wifi .cap small{display:block;font-size:17px;color:#A5F3FC;font-weight:500;margin-top:4px;text-align:center}
+#stage .steps{display:flex;flex-direction:column;gap:16px;width:380px;margin-top:6px}
+#stage .st{display:flex;gap:16px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:16px 18px}
+#stage .st .n{width:56px;height:56px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:28px;background:linear-gradient(135deg,#7C3AED,#DB2777)}
+#stage .st b{display:block;font-size:22px}.st small{display:block;font-size:16px;color:#DDD6FE;margin-top:3px}
+#stage .foot{position:absolute;left:40px;bottom:26px;font-size:17px;color:rgba(255,255,255,.65)}
+#stage .logo{position:absolute;right:40px;bottom:22px;font-size:22px;font-weight:900}.logo span{color:#A78BFA}
+#tbox{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;display:none}
+
+.th{position:absolute;inset:0;overflow:hidden;display:none}
+.th.on{display:block}
+.th .qr{background:#fff;border-radius:22px;padding:12px;position:relative;line-height:0;animation:bob 3s ease-in-out infinite}.th .qr img{width:100%}
+.th .qr i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal;font-size:40px}
+@keyframes bob{50%{transform:translateY(-8px)}}
+.tfoot{position:absolute;left:70px;bottom:40px;font-size:16px;opacity:.9;background:rgba(0,0,0,.45);padding:5px 14px;border-radius:99px;z-index:5;color:#fff}
+.tlogo{position:absolute;right:70px;bottom:36px;font-size:24px;font-weight:900;background:rgba(0,0,0,.45);padding:2px 16px;border-radius:99px;z-index:5}
+.twifi{position:absolute;left:70px;bottom:90px;display:none;align-items:center;gap:10px;background:rgba(0,0,0,.55);border-radius:16px;padding:8px 14px 8px 8px;z-index:6;color:#fff;font-size:15px;font-weight:700}
+.twifi img{width:96px;height:96px;background:#fff;border-radius:10px;padding:4px}
+.twifi small{display:block;font-weight:400;color:#A5F3FC}
+/* mais movimento */
+@keyframes swing{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(1deg)}}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px) scale(1.03)}}
+@keyframes floatUp{from{transform:translateY(0);opacity:0}15%{opacity:1}to{transform:translateY(-760px);opacity:0}}
+@keyframes sunP{50%{box-shadow:0 0 130px 50px rgba(255,200,100,.75)}}
+@keyframes ballSpin{to{transform:rotate(360deg)}}
+.dot{position:absolute;border-radius:50%;animation:floatUp linear infinite}
+/* 1 balada neon */
+.th1{background:radial-gradient(60% 70% at 30% 30%,#3b0764,#0a0414 70%)}
+.tube{position:absolute;border-radius:99px}
+.th1 .grid{position:absolute;left:-10%;right:-10%;bottom:-40px;height:330px;background:linear-gradient(transparent 0 92%,rgba(240,171,252,.8) 92%),linear-gradient(90deg,transparent 0 94%,rgba(34,211,238,.7) 94%);background-size:60px 40px;transform:perspective(400px) rotateX(60deg);transform-origin:bottom;animation:gridMove 2s linear infinite}
+@keyframes gridMove{from{background-position:0 0}to{background-position:0 40px}}
+.th1 h1{position:absolute;left:80px;top:130px;font-size:84px;font-weight:900;line-height:.95;text-shadow:0 0 10px #F0ABFC,0 0 30px #DB2777,0 0 60px #DB2777;animation:flick 5s infinite}
+.th1 h1 span{color:#A5F3FC;text-shadow:0 0 10px #22D3EE,0 0 30px #22D3EE}
+@keyframes flick{0%,40%,44%,100%{opacity:1}42%{opacity:.55}}
+.th1 .qrw{position:absolute;right:110px;top:120px;text-align:center}
+.th1 .qrw .qr{width:330px;box-shadow:0 0 0 5px #F0ABFC,0 0 40px #DB2777,0 0 80px rgba(34,211,238,.5);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 5px #22D3EE,0 0 50px #22D3EE,0 0 90px rgba(219,39,119,.6)}}
+
+/* 2 sertanejo / rodeio */
+.th2{background:linear-gradient(180deg,#1c0f05,#3b1d0b 55%,#5c2e10)}
+.th2 .wire{position:absolute;left:-20px;right:-20px;top:40px;height:80px;border-bottom:3px solid #2a1607;border-radius:0 0 50% 50%}
+.th2 .bulb{position:absolute;width:22px;height:30px;border-radius:50% 50% 45% 45%;background:#FFD27A;box-shadow:0 0 16px 6px rgba(255,190,90,.75),0 0 50px 14px rgba(255,170,60,.35);animation:tw 2.6s ease-in-out infinite}
+@keyframes tw{50%{opacity:.55;box-shadow:0 0 8px 2px rgba(255,190,90,.5)}}
+.th2 .plank{position:absolute;left:70px;top:230px;width:600px;padding:26px 30px;border-radius:14px;background:repeating-linear-gradient(0deg,#8a5a2b 0 34px,#7a4d23 34px 36px);box-shadow:0 20px 40px rgba(0,0,0,.5),inset 0 0 0 4px #5a3412;transform:rotate(-2deg)}
+.th2 h1{font-size:54px;font-weight:900;color:#FFF3D6;text-shadow:0 3px 0 #4a2a0e;line-height:1}
+.th2 h1 span{color:#FFC857}
+.th2 .qrw{position:absolute;right:120px;top:190px;text-align:center}
+.th2 .qrw .qr{width:320px;border:8px solid #8a5a2b;border-radius:24px}
+.th2 .hat{position:absolute;right:330px;top:130px;font-size:64px;transform:rotate(-12deg)}
+
+/* 3 praia / verão */
+.th3{background:linear-gradient(180deg,#FF7E5F 0%,#FEB47B 40%,#FFD194 58%,#2BB5C9 58%,#1B8FA6 100%)}
+.th3 .sun{position:absolute;left:50%;top:250px;width:300px;height:300px;margin-left:-150px;border-radius:50%;background:radial-gradient(#FFF3B0,#FFB347 70%);box-shadow:0 0 90px 30px rgba(255,200,100,.6)}
+.th3 .wave{position:absolute;left:-50%;width:200%;height:60px;top:410px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.35) 0 40px,transparent 40px 120px);border-radius:50%;animation:wv 6s linear infinite;opacity:.6}
+@keyframes wv{from{transform:translateX(0)}to{transform:translateX(120px)}}
+.th3 .palm{position:absolute;bottom:0;font-size:260px;filter:brightness(0) opacity(.75)}
+.th3 h1{position:absolute;left:0;right:0;top:46px;text-align:center;font-size:62px;font-weight:900;color:#fff;text-shadow:0 4px 0 rgba(160,60,40,.6)}
+.th3 .card{position:absolute;left:50%;top:170px;margin-left:-370px;width:740px;display:flex;gap:26px;align-items:center;background:rgba(255,255,255,.9);color:#0f4c5c;border-radius:28px;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.th3 .card .qr{width:290px;padding:8px;box-shadow:0 0 0 4px #FF7E5F}
+
+/* 4 palco / show de luzes */
+.th4{background:radial-gradient(70% 60% at 50% 100%,#1e1b4b,#05030c 70%)}
+.th4 .spot{position:absolute;top:-60px;width:220px;height:820px;transform-origin:top center;background:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,0));clip-path:polygon(45% 0,55% 0,100% 100%,0 100%);filter:blur(2px);mix-blend-mode:screen}
+.th4 .s1{left:120px;background:linear-gradient(rgba(244,114,182,.55),transparent);animation:sw1 4s ease-in-out infinite alternate}
+.th4 .s2{left:530px;background:linear-gradient(rgba(34,211,238,.5),transparent);animation:sw2 5s ease-in-out infinite alternate}
+.th4 .s3{left:940px;background:linear-gradient(rgba(250,204,21,.5),transparent);animation:sw1 4.5s ease-in-out infinite alternate-reverse}
+@keyframes sw1{from{transform:rotate(-22deg)}to{transform:rotate(18deg)}}
+@keyframes sw2{from{transform:rotate(15deg)}to{transform:rotate(-20deg)}}
+.th4 .screen{position:absolute;left:50%;top:70px;margin-left:-380px;width:760px;height:450px;border-radius:18px;background:#0b0a18;border:6px solid #262338;box-shadow:0 0 60px rgba(124,58,237,.5);display:flex;align-items:center;gap:34px;padding:30px}
+.th4 .screen .qr{width:300px}
+.th4 .stage{position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(#1a1730,#0a0914);border-top:3px solid #3b3561}
+.th4 .conf{position:absolute;width:9px;height:15px;border-radius:2px;animation:fall 4s linear infinite}
+@keyframes fall{from{transform:translateY(-40px) rotate(0)}to{transform:translateY(760px) rotate(540deg)}}
+
+/* 5 disco anos 80 */
+.th5{background:linear-gradient(180deg,#12002b,#2d0b4e 60%,#12002b)}
+.th5 .floor{position:absolute;left:-20%;right:-20%;bottom:-20px;height:300px;transform:perspective(500px) rotateX(55deg);transform-origin:bottom;background:conic-gradient(#ff2fb3 25%,#2b0a52 0 50%,#00e5ff 0 75%,#2b0a52 0) 0 0/120px 120px;animation:fl 1.6s steps(2) infinite}
+@keyframes fl{50%{filter:hue-rotate(120deg) brightness(1.2)}}
+.th5 .ball{position:absolute;left:50%;top:-40px;width:180px;height:180px;margin-left:-90px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#bbb 20%,#666 60%,#222);box-shadow:0 0 50px rgba(255,255,255,.5)}
+.th5 .ball:after{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-linear-gradient(0deg,transparent 0 12px,rgba(0,0,0,.35) 12px 14px),repeating-linear-gradient(90deg,transparent 0 12px,rgba(0,0,0,.35) 12px 14px);animation:spinb 3s linear infinite}
+@keyframes spinb{to{background-position:0 0,28px 0}}
+.th5 .spark{position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 12px 4px #fff;animation:sp 1.8s ease-in-out infinite}
+@keyframes sp{0%,100%{opacity:0;transform:scale(.3)}50%{opacity:1;transform:scale(1)}}
+.th5 h1{position:absolute;left:80px;top:170px;font-size:76px;font-weight:900;font-style:italic;line-height:.9;background:linear-gradient(180deg,#fff 0%,#ffd1f0 45%,#ff2fb3 50%,#7b2cff 100%);-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 #00e5ff)}
+.th5 .qrw{position:absolute;right:120px;top:170px;text-align:center}
+.th5 .qrw .qr{width:270px;box-shadow:6px 6px 0 #ff2fb3,12px 12px 0 #00e5ff}
+
 </style></head><body>
+<div id="tbox"></div>
 <div id="stage">
  <h1>🎵 Peça sua música <span>aqui na TV!</span></h1>
  <div class="sub">Sem fila no DJ: escaneie, escolha e ela toca</div>
@@ -53,11 +135,56 @@ h1 span{color:#FDE68A}
 var lastW=0,lastH=0;
 function fit(){var W=window.innerWidth||document.documentElement.clientWidth,H=window.innerHeight||document.documentElement.clientHeight;
  if(!W||!H||(W==lastW&&H==lastH))return;lastW=W;lastH=H;
- var k=Math.min(W/1280,H/720)*0.9;document.getElementById('stage').style.transform='translate(-50%,-50%) scale('+k+')'}
+ var k=Math.min(W/1280,H/720);document.getElementById('stage').style.transform='translate(-50%,-50%) scale('+(k*0.9)+')';
+ document.getElementById('tbox').style.transform='translate(-50%,-50%) scale('+Math.max(W/1280,H/720)+')'}
 addEventListener('resize',fit);addEventListener('load',fit);fit();setInterval(fit,2000);
 function $(i){return document.getElementById(i)}
-function setQr(u){$('noqr').style.display=u?'none':'flex';$('qimg').style.visibility=u?'visible':'hidden';$('qbox').querySelector('i').style.display=u?'':'none';if(u)$('qimg').src=u}
-function setWifi(u,n){if(!u){$('wifi').style.display='none';return}$('wimg').src=u;$('wname').textContent=n;$('wifi').style.display='flex'}
+function setQr(u){lastQr=u||'';document.querySelectorAll('.qrsrc2').forEach(function(im){im.src=u||'';im.style.visibility=u?'visible':'hidden'});$('noqr').style.display=u?'none':'flex';$('qimg').style.visibility=u?'visible':'hidden';$('qbox').querySelector('i').style.display=u?'':'none';if(u)$('qimg').src=u}
+function setWifi(u,n){lastWifi=u||'';lastWifiName=n||'';var tw=document.getElementById('twifi');if(tw){tw.style.display=u?'flex':'none';if(u){document.getElementById('twimg').src=u;document.getElementById('twname').textContent=n}}if(!u){$('wifi').style.display='none';return}$('wimg').src=u;$('wname').textContent=n;$('wifi').style.display='flex'}
 function setLink(u){if(!u){$('lnk').style.display='none';return}$('lnkTxt').textContent=u.replace(/^https?:\/\//,'');$('lnk').style.display='block'}
-function setStatus(t){$('foot').textContent=t}
+function setStatus(t){$('foot').textContent=t;var f=document.getElementById('tfoot');if(f)f.textContent=t}
+// ---------------- temas de festa (escolhidos no BeatPlay): só o QR, bem animados
+var TQ='<img class="qrsrc2" src=""><i>🎵</i>';
+var STEPS='📷 Aponte a câmera no QR<br>🔎 Procure sua música<br>📺 Ela toca aqui na TV';
+function rep(n,f){var h='';for(var i=0;i<n;i++)h+=f(i);return h}
+var THEMES={
+ balada:'<div class="grid"></div>'+
+  '<div class="tube" style="left:70px;top:60px;width:420px;height:6px;background:#F0ABFC;box-shadow:0 0 20px #DB2777,0 0 40px #DB2777;animation:flick 3s infinite"></div>'+
+  '<div class="tube" style="right:70px;top:60px;width:300px;height:6px;background:#67E8F9;box-shadow:0 0 20px #22D3EE,0 0 40px #22D3EE;animation:flick 4s infinite 1s"></div>'+
+  rep(18,function(i){var c=['#F0ABFC','#67E8F9','#FDE68A'][i%3];return '<div class="dot" style="left:'+((i*73)%1240)+'px;bottom:-20px;width:'+(6+i%4*2)+'px;height:'+(6+i%4*2)+'px;background:'+c+';box-shadow:0 0 12px '+c+';animation-duration:'+(6+i%5)+'s;animation-delay:-'+(i*0.7)+'s"></div>'})+
+  '<h1>A FESTA<br>É <span>SUA!</span></h1>'+
+  '<div style="position:absolute;left:86px;top:340px;font-size:30px;line-height:1.55;color:#E9D5FF;max-width:560px">'+STEPS+'</div>'+
+  '<div class="qrw"><div class="qr">'+TQ+'</div></div>',
+ rodeio:'<div class="wire"></div>'+rep(13,function(i){return '<div class="bulb" style="left:'+(30+i*100)+'px;top:'+(70+Math.sin(i/12*Math.PI)*45)+'px;animation-delay:'+((i%4)*.5)+'s"></div>'})+
+  '<div class="plank" style="animation:swing 4s ease-in-out infinite;transform-origin:top center"><h1>Bora pro <span>rodeio!</span> 🤠</h1><div style="font-size:26px;color:#FFF3D6;margin-top:16px;line-height:1.55">📷 Aponte a câmera no QR<br>🔎 Escolha a moda que você quer<br>📺 Ela toca aqui na TV</div></div>'+
+  '<div class="hat" style="animation:hop 1.6s ease-in-out infinite">🤠</div>'+
+  '<div class="qrw"><div class="qr">'+TQ+'</div></div>',
+ verao:'<div class="sun" style="animation:sunP 3s ease-in-out infinite"></div><div class="wave"></div><div class="wave" style="top:470px;animation-duration:8s;opacity:.4"></div><div class="wave" style="top:540px;animation-duration:5s;opacity:.3"></div>'+
+  '<div class="palm" style="left:-40px;animation:sway 5s ease-in-out infinite;transform-origin:bottom center">🌴</div><div class="palm" style="right:-50px;animation:sway 6s ease-in-out infinite reverse;transform-origin:bottom center">🌴</div>'+
+  '<h1 style="animation:hop 3s ease-in-out infinite">☀️ Festa de verão!</h1>'+
+  '<div class="card"><div class="qr">'+TQ+'</div><div><div style="font-size:32px;font-weight:900">Peça sua música 🎶</div><div style="font-size:22px;margin-top:12px;line-height:1.6">📷 Aponte a câmera no QR<br>🔎 Procure e toque no +<br>📺 Ela toca aqui na TV</div></div></div>',
+ palco:'<div class="spot s1"></div><div class="spot s2"></div><div class="spot s3"></div><div class="stage"></div>'+
+  rep(30,function(i){return '<div class="conf" style="left:'+((i*43)%1280)+'px;top:'+(-40-(i*37)%300)+'px;background:'+['#F472B6','#FACC15','#22D3EE','#A3E635','#A78BFA'][i%5]+';animation-delay:-'+((i*0.37)%4)+'s;animation-duration:'+(3.5+(i%5)*0.4)+'s"></div>'})+
+  '<div class="screen"><div class="qr">'+TQ+'</div><div><div style="font-size:16px;font-weight:900;letter-spacing:.14em;color:#FACC15">★ NO TELÃO ★</div><div style="font-size:46px;font-weight:900;line-height:1.05;margin-top:6px;animation:hop 2.4s ease-in-out infinite">Você escolhe<br>o próximo hit!</div><div style="font-size:21px;margin-top:16px;line-height:1.6;color:#DDD6FE">📷 Câmera no QR<br>🔎 Procure a música<br>📺 Toca aqui na TV</div></div></div>',
+ disco:'<div class="floor"></div><div class="ball"></div>'+
+  rep(18,function(i){return '<div class="spark" style="left:'+(80+(i*89)%1120)+'px;top:'+(60+(i*53)%380)+'px;animation-delay:'+((i*0.23)%1.8)+'s"></div>'})+
+  '<h1 style="animation:hop 1.2s ease-in-out infinite">DISCO<br>NIGHT!</h1>'+
+  '<div style="position:absolute;left:84px;top:370px;font-size:28px;color:#FFD1F0;line-height:1.6">'+STEPS+'</div>'+
+  '<div class="qrw"><div class="qr">'+TQ+'</div></div>'
+};
+var TLOGO={balada:'Beat<span style="color:#A5F3FC">TV</span>',rodeio:'Beat<span style="color:#FFC857">TV</span>',verao:'Beat<span style="color:#FFE29A">TV</span>',palco:'Beat<span style="color:#A78BFA">TV</span>',disco:'Beat<span style="color:#ff2fb3">TV</span>'};
+var TBG={balada:'radial-gradient(60% 70% at 30% 30%,#3b0764,#0a0414 70%)',rodeio:'linear-gradient(180deg,#1c0f05,#3b1d0b 55%,#5c2e10)',verao:'linear-gradient(180deg,#FF7E5F 0%,#FEB47B 40%,#FFD194 58%,#2BB5C9 58%,#1B8FA6 100%)',palco:'radial-gradient(70% 60% at 50% 100%,#1e1b4b,#05030c 70%)',disco:'linear-gradient(180deg,#12002b,#2d0b4e 60%,#12002b)'};
+var curTheme='',lastQr='',lastWifi='',lastWifiName='';
+function setTheme(k){
+ if(!THEMES[k])k='';
+ if(k===curTheme)return; curTheme=k;
+ var box=document.getElementById('tbox');
+ if(!k){box.innerHTML='';box.style.display='none';document.getElementById('stage').style.display='block';document.body.style.background='';return}
+ box.innerHTML='<div class="th on th'+(['balada','rodeio','verao','palco','disco'].indexOf(k)+1)+'" style="background:'+TBG[k]+'">'+THEMES[k]+
+  '<div class="twifi" id="twifi"><img id="twimg" src=""><div>📶 Wi-Fi da festa<small id="twname"></small></div></div>'+
+  '<div class="tfoot" id="tfoot"></div><div class="tlogo">'+TLOGO[k]+'</div></div>';
+ box.style.display='block';document.getElementById('stage').style.display='none';
+ lastW=0;fit();setQr(lastQr);setWifi(lastWifi,lastWifiName);setStatus(document.getElementById('foot').textContent);
+}
+
 </script></body></html>

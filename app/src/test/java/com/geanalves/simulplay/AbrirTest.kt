@@ -24,7 +24,7 @@ class AbrirTest {
         a.onSearching(); idle()
         a.onConnected("Galaxy do Gean", "127.0.0.1"); idle()
         // festa ligada, nada tocando (tela inicial)
-        val party = JSONObject().put("t", "party").put("on", true).put("url", "http://192.168.1.10:47802/festa")
+        val party = JSONObject().put("t", "party").put("on", true).put("style", "balada").put("url", "http://192.168.1.10:47802/festa")
             .put("idle", true).put("items", JSONArray()).put("wifi", "WIFI:T:WPA;S:Casa;P:12345678;;").put("wifiName", "Casa")
         a.onMessage(party); idle(1500)
         // começa uma música do YouTube
