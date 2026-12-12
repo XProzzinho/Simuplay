@@ -63,6 +63,35 @@ class MainActivity : Activity(), Link.Listener {
     /** passagem sem pausa: a música antiga vai abaixando enquanto a nova sobe */
     private class Fader(val web: YtWebView?, val exo: ExoPlayer?, val since: Long)
     private var fader: Fader? = null
+
+    /** festa só com a TV (quando nenhum celular está conectado) */
+    private var solo: TvParty? = null
+    private var soloScheduled = false
+    private val soloStarter = Runnable { soloScheduled = false; startSolo() }
+    /** agenda a festa só da TV (uma vez; a busca pelo celular repete o aviso toda hora) */
+    private fun scheduleSolo() {
+        if (solo != null || soloScheduled) return
+        soloScheduled = true
+        ui.postDelayed(soloStarter, 4000)
+    }
+    /** relógio: o do celular, ou o da própria TV na festa sem celular */
+    private fun clockNow(): Long = if (solo != null) SystemClock.elapsedRealtime() else link.phoneNow()
+    private val clockReady: Boolean get() = solo != null || link.synced
+    /** avisos do player (duração, acabou, erro): pro celular, ou pra festa da TV */
+    private fun report(j: JSONObject) { val s = solo; if (s != null) s.onReport(j) else link.send(j) }
+
+    private fun startSolo() {
+        if (solo != null || host != null) return
+        solo = TvParty(this, myName, { j -> onMessage(j) }, { j -> if (::party.isInitialized) party.update(j) }).also { it.start() }
+    }
+
+    private fun stopSolo() {
+        ui.removeCallbacks(soloStarter); soloScheduled = false
+        val s = solo ?: return
+        s.stop(); solo = null
+        endFade(); stopMedia()
+        party.update(JSONObject().put("on", false))
+    }
     private var fadeMs = 5000L
     private var fadeIn = 1f
     private var fadeStartAt = 0L   // quando a nova começou a tocar de verdade (0 = ainda carregando)
@@ -171,6 +200,7 @@ class MainActivity : Activity(), Link.Listener {
     }
 
     override fun onDestroy() {
+        solo?.stop(); solo = null; ui.removeCallbacks(soloStarter)
         ui.removeCallbacks(tick)
         ui.removeCallbacks(updateCheck)
         mirror.stop()
@@ -400,7 +430,7 @@ class MainActivity : Activity(), Link.Listener {
         if (::party.isInitialized) party.setVideo(kind == "youtube" || (kind == "media" && hasVideo) || mirrorOn)
         val s = state
         val showingVideo = (kind == "media" && hasVideo) || kind == "youtube"
-        val playingNow = s?.playing == true && link.phoneNow() - adjMs >= (s?.at ?: 0)
+        val playingNow = s?.playing == true && clockNow() - adjMs >= (s?.at ?: 0)
         // pausa por cima do vídeo
         val paused = showingVideo && s != null && !s.playing
         pauseOverlay.visibility = if (paused) View.VISIBLE else View.GONE
@@ -518,7 +548,7 @@ class MainActivity : Activity(), Link.Listener {
                     if (c is androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) { http = c.responseCode; break }
                     c = c.cause
                 }
-                link.send(JSONObject().put("t", "error").put("id", currentId).put("code", error.errorCode)
+                report(JSONObject().put("t", "error").put("id", currentId).put("code", error.errorCode)
                     .put("http", http).put("name", error.errorCodeName)
                     .put("msg", "não consegui tocar (${error.errorCodeName}${if (http > 0) " $http" else ""})"))
                 statusText.text = "Não consegui abrir esse vídeo" +
@@ -629,7 +659,8 @@ class MainActivity : Activity(), Link.Listener {
             else -> null
         } ?: return super.dispatchKeyEvent(e)
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && k.isNotEmpty()) {
-            link.send(JSONObject().put("t", "key").put("k", k))
+            val so = solo
+            if (so != null) so.onKey(k) else link.send(JSONObject().put("t", "key").put("k", k))
             showOsd(when (k) {
                 "toggle" -> if (state?.playing == true) "⏸  Pausar" else "▶  Tocar"
                 "fwd" -> "⏩  +10 s"
@@ -728,12 +759,15 @@ class MainActivity : Activity(), Link.Listener {
     // ------------------------------------------------------------------ conexão
 
     override fun onSearching() {
+        // sem celular: depois de uns segundos a própria TV começa a festa (QR na tela)
+        scheduleSolo()
         statusText.text = "Procurando o Transmiplay no Wi-Fi…\nAbra o Transmiplay no celular (mesma rede)."
         titleText.text = ""
         updateOverlay()
     }
 
     override fun onConnected(phoneName: String, host: String) {
+        stopSolo() // o celular assume a festa
         this.phoneName = phoneName
         this.host = host
         statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
@@ -755,6 +789,7 @@ class MainActivity : Activity(), Link.Listener {
         party.update(JSONObject().put("on", false))
         caixinha.hide()
         host = null
+        scheduleSolo()
     }
 
     override fun onMessage(j: JSONObject) {
@@ -934,12 +969,12 @@ class MainActivity : Activity(), Link.Listener {
     private fun syncMedia() {
         if (player.playbackState == Player.STATE_READY && !reportedDur && player.duration != C.TIME_UNSET) {
             reportedDur = true
-            link.send(JSONObject().put("t", "info").put("id", currentId).put("dur", player.duration))
+            report(JSONObject().put("t", "info").put("id", currentId).put("dur", player.duration))
             if (!hasVideo) statusText.text = "Tocando junto com $phoneName"
         }
         val s = state ?: return
-        if (!link.synced) return
-        val phoneNow = link.phoneNow() - adjMs
+        if (!clockReady) return
+        val phoneNow = clockNow() - adjMs
         val now = SystemClock.elapsedRealtime()
 
         if (!s.playing) {
@@ -965,7 +1000,7 @@ class MainActivity : Activity(), Link.Listener {
             return
         }
         if (player.playbackState == Player.STATE_ENDED) {
-            if (!endedSent) { endedSent = true; link.send(JSONObject().put("t", "ended").put("id", currentId)) }
+            if (!endedSent) { endedSent = true; report(JSONObject().put("t", "ended").put("id", currentId)) }
             return
         }
         val target = s.pos + (phoneNow - s.at)
@@ -999,11 +1034,11 @@ class MainActivity : Activity(), Link.Listener {
     private fun syncYoutube() {
         if (ytDur > 0 && !reportedDur) {
             reportedDur = true
-            link.send(JSONObject().put("t", "info").put("id", currentId).put("dur", ytDur))
+            report(JSONObject().put("t", "info").put("id", currentId).put("dur", ytDur))
         }
         val s = state ?: return
-        if (!link.synced) return
-        val phoneNow = link.phoneNow() - adjMs
+        if (!clockReady) return
+        val phoneNow = clockNow() - adjMs
         val now = SystemClock.elapsedRealtime()
         val est = if (ytState == 1) ytPos + ((now - ytPosAt) * ytRate).toLong() else ytPos
 
@@ -1030,7 +1065,7 @@ class MainActivity : Activity(), Link.Listener {
             return
         }
         if (ytState == 0) {
-            if (!endedSent) { endedSent = true; link.send(JSONObject().put("t", "ended").put("id", currentId)) }
+            if (!endedSent) { endedSent = true; report(JSONObject().put("t", "ended").put("id", currentId)) }
             return
         }
         if (startScheduled) return
@@ -1117,7 +1152,7 @@ class MainActivity : Activity(), Link.Listener {
                     "100" -> "vídeo não encontrado"
                     else -> "erro do YouTube $code"
                 }
-                link.send(JSONObject().put("t", "error").put("msg", msg))
+                report(JSONObject().put("t", "error").put("msg", msg))
                 kind = "youtube"
                 statusText.text = "Esse vídeo não pode tocar aqui: $msg"
                 overlay.visibility = View.VISIBLE
