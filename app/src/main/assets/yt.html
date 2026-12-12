@@ -5,13 +5,52 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-  #p { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* o player fica pequeno (480p no máximo) e é ampliado pra tela inteira:
+     o YouTube escolhe a qualidade pelo tamanho do player, então ele nunca passa de 480p */
+  #caixa { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #caixa iframe, #p { width: 100%; height: 100%; display: block; }
 </style>
 </head>
 <body>
-<div id="p"></div>
+<div id="caixa"><div id="p"></div></div>
 <script>
   var player = null, apiReady = false, pendingId = null;
+
+  /* ===== QUALIDADE: máximo 480p; se a internet piorar, desce pra 360p e 240p sozinho ===== */
+  var NIVEIS = [
+    { w: 854, h: 480, q: 'large' },   // 480p (o máximo)
+    { w: 640, h: 360, q: 'medium' },  // 360p
+    { w: 426, h: 240, q: 'small' }    // 240p (internet bem ruim)
+  ];
+  var nivel = 0, travadas = [], travouEm = 0, ultimaTroca = 0;
+  function tamanho() {
+    var N = NIVEIS[nivel], dpr = window.devicePixelRatio || 1;
+    // em pixels de verdade da tela (a TV costuma ter dpr 2): por isso divide pelo dpr
+    var w = N.w / dpr, h = N.h / dpr, c = document.getElementById('caixa');
+    c.style.width = w + 'px'; c.style.height = h + 'px';
+    c.style.transform = 'scale(' + (innerWidth / w) + ',' + (innerHeight / h) + ')';
+    var f = c.querySelector('iframe'); if (f) { f.width = Math.round(w); f.height = Math.round(h); }
+    try { if (player && player.setPlaybackQuality) player.setPlaybackQuality(N.q); } catch (e) {}
+    try { if (player && player.setSize) player.setSize(Math.round(w), Math.round(h)); } catch (e) {}
+  }
+  function trocaNivel(n, motivo) {
+    n = Math.max(0, Math.min(NIVEIS.length - 1, n)); if (n === nivel) return;
+    nivel = n; ultimaTroca = Date.now(); travadas = []; tamanho();
+    try { Android.onQuality(NIVEIS[nivel].h + 'p', motivo || ''); } catch (e) {}
+  }
+  addEventListener('resize', tamanho);
+  tamanho();
+  // vigia a internet: travou (carregando) muitas vezes → desce; 3 minutos liso → sobe um degrau (até 480p)
+  function vigiaTravada(estado) {
+    var agora = Date.now();
+    if (estado === 3 && !priming) { travouEm = travouEm || agora; travadas.push(agora); travadas = travadas.filter(function (t) { return agora - t < 30000; });
+      if (travadas.length >= 2 && agora - ultimaTroca > 8000) trocaNivel(nivel + 1, 'internet lenta'); }
+    else if (estado === 1) {
+      if (travouEm && agora - travouEm > 2500 && agora - ultimaTroca > 8000) trocaNivel(nivel + 1, 'travou');
+      travouEm = 0; }
+  }
+  setInterval(function () { if (player && player.getPlayerState && player.getPlayerState() === 3 && travouEm && Date.now() - travouEm > 3000 && Date.now() - ultimaTroca > 8000) trocaNivel(nivel + 1, 'travou'); }, 1000);
+  setInterval(function () { if (nivel > 0 && !travadas.length && Date.now() - ultimaTroca > 180000 && player && player.getPlayerState && player.getPlayerState() === 1) trocaNivel(nivel - 1, 'internet voltou'); }, 15000);
   var tag = document.createElement('script');
   tag.src = "https://www.youtube.com/iframe_api";
   document.head.appendChild(tag);
@@ -42,7 +81,7 @@
 
   function load(id) {
     if (!apiReady) { pendingId = id; return; }
-    if (player && player.cueVideoById) { priming = false; player.cueVideoById(id); setTimeout(prime, 300); return; }
+    if (player && player.cueVideoById) { priming = false; player.cueVideoById({ videoId: id, suggestedQuality: NIVEIS[nivel].q }); setTimeout(function () { tamanho(); prime(); }, 300); return; }
     player = new YT.Player('p', {
       width: '100%', height: '100%', videoId: id,
       playerVars: {
@@ -51,6 +90,7 @@
       },
       events: {
         onReady: function () {
+          tamanho();
           try { Android.onRates(JSON.stringify(player.getAvailablePlaybackRates())); } catch (e) {}
           noCaptions();
           applyVol();
@@ -58,6 +98,7 @@
           prime();
         },
         onStateChange: function (e) {
+          vigiaTravada(e.data);
           if (e.data === 1 || e.data === 5) noCaptions();
           if (priming && e.data === 1) { finishPrime(); return; }
           // o YouTube às vezes volta o volume salvo quando começa a tocar: põe o nosso de novo
