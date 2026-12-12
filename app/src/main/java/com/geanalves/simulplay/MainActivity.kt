@@ -762,7 +762,16 @@ class MainActivity : Activity(), Link.Listener {
 
     override fun onStop() {
         super.onStop()
-        if (locked && !isFinishing) ui.postDelayed({ bringBack() }, 1200)
+        if (locked && !isFinishing) { ui.postDelayed({ bringBack() }, 1200); return }
+        // fechou o app (voltar ou botão de início): para tudo, a música também, e fecha de vez
+        if (!isFinishing) {
+            try { web.evaluateJavascript("stopVideo()", null); webAlt.evaluateJavascript("stopVideo()", null) } catch (_: Exception) {}
+            try { web.onPause(); webAlt.onPause() } catch (_: Exception) {}
+            try { player.stop(); playerAlt?.stop() } catch (_: Exception) {}
+            try { audio.stop(); mirror.stop() } catch (_: Exception) {}
+            homeWeb?.let { try { it.onPause() } catch (_: Exception) {} }
+            finish()
+        }
     }
 
     private fun bringBack() {
