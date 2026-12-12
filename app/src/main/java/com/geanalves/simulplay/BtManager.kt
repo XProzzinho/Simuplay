@@ -267,7 +267,7 @@ class BtManager(private val act: Activity, private val send: (JSONObject) -> Uni
         try {
             act.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 android.net.Uri.parse("package:${act.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            msg("Abri as configurações do Simulplay na TV: entre em Permissões e libere Bluetooth/Dispositivos por perto.")
+            msg("Abri as configurações do Simul TV na TV: entre em Permissões e libere Bluetooth/Dispositivos por perto.")
         } catch (_: Exception) { openSettings() }
     }
 

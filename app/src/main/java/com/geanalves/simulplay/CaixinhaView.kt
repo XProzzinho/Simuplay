@@ -58,8 +58,8 @@ class CaixinhaView(ctx: Context, private val levels: () -> FloatArray) : FrameLa
             setPadding(dp(40), dp(32), 0, 0)
         }
         brand.addView(TextView(ctx).apply {
-            text = android.text.SpannableStringBuilder("SimulPlay").apply {
-                setSpan(android.text.style.ForegroundColorSpan(blue), 5, 9, 0)
+            text = android.text.SpannableStringBuilder("Simul TV").apply {
+                setSpan(android.text.style.ForegroundColorSpan(blue), 6, 8, 0)
             }
             textSize = 26f; setTextColor(ink); typeface = Typeface.DEFAULT_BOLD
         })

@@ -250,8 +250,8 @@ class MainActivity : Activity(), Link.Listener {
             )
         }
         overlay.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(dp(130), dp(130)))
-        val brand = android.text.SpannableStringBuilder("SimulPlay").apply {
-            setSpan(android.text.style.ForegroundColorSpan(LILAC), 5, 9, 0)
+        val brand = android.text.SpannableStringBuilder("Simul TV").apply {
+            setSpan(android.text.style.ForegroundColorSpan(LILAC), 6, 8, 0)
         }
         overlay.addView(TextView(this).apply {
             text = brand; textSize = 56f; setTextColor(INK)
@@ -780,7 +780,7 @@ class MainActivity : Activity(), Link.Listener {
         val wasVisible = updateBar.visibility == View.VISIBLE
         when (Updater.stage) {
             Updater.Stage.IDLE -> { updateBar.visibility = View.GONE; return }
-            Updater.Stage.AVAILABLE -> { updateText.text = "Nova versão do Simulplay (${r?.version})"; updateBtn.text = "Atualizar"; updateBtn.visibility = View.VISIBLE }
+            Updater.Stage.AVAILABLE -> { updateText.text = "Nova versão do Simul TV (${r?.version})"; updateBtn.text = "Atualizar"; updateBtn.visibility = View.VISIBLE }
             Updater.Stage.DOWNLOADING -> { updateText.text = "Baixando atualização… ${Updater.percent}%"; updateBtn.visibility = View.GONE }
             Updater.Stage.READY -> {
                 updateText.text = "Atualização pronta"
