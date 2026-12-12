@@ -65,6 +65,7 @@ class MainActivity : Activity(), Link.Listener {
     private var fader: Fader? = null
     private var fadeMs = 5000L
     private var fadeIn = 1f
+    private var fadeStartAt = 0L   // quando a nova começou a tocar de verdade (0 = ainda carregando)
     private var lastNewVol = -1
     private var lastOldVol = -1
 
@@ -557,7 +558,7 @@ class MainActivity : Activity(), Link.Listener {
             else -> return
         }
         fadeMs = ms
-        fadeIn = 0f; lastNewVol = -1; lastOldVol = -1
+        fadeIn = 0f; lastNewVol = -1; lastOldVol = -1; fadeStartAt = 0L
         kind = "" // o stopMedia não mexe no antigo (ele continua tocando e abaixando)
     }
 
@@ -566,11 +567,9 @@ class MainActivity : Activity(), Link.Listener {
         fader = null
         f.exo?.let { it.stop(); it.clearMediaItems(); if (it === playerAlt) { it.release(); playerAlt = null } }
         f.web?.let {
-            // libera o player antigo (Fire Stick é fraco: dois YouTubes carregados deixam lento)
+            // para o vídeo antigo mas deixa o player aberto: na próxima passagem ele já está pronto
             it.evaluateJavascript("stopVideo()", null)
             it.visibility = View.GONE
-            it.loadUrl("about:blank")
-            it.loaded = false; it.ready = false; it.pending = null
         }
         fadeIn = 1f
         updateOverlay()
@@ -580,10 +579,15 @@ class MainActivity : Activity(), Link.Listener {
     private fun fadeTick() {
         val f = fader ?: return
         val now = SystemClock.elapsedRealtime()
-        val s = state
-        val phoneNow = if (link.synced) link.phoneNow() - adjMs else Long.MIN_VALUE
-        val t = if (s != null && s.id == currentId && s.playing && phoneNow >= s.at)
-            ((phoneNow - s.at).toFloat() / fadeMs).coerceIn(0f, 1f) else 0f
+        // a passagem só começa quando a música nova está tocando de verdade:
+        // até lá a antiga continua no volume normal e na tela (sem tela preta nem pausa)
+        val newPlaying = when (kind) {
+            "youtube" -> ytState == 1
+            "media" -> player.isPlaying
+            else -> false
+        }
+        if (newPlaying && fadeStartAt == 0L) fadeStartAt = now
+        val t = if (fadeStartAt > 0) ((now - fadeStartAt).toFloat() / fadeMs).coerceIn(0f, 1f) else 0f
         fadeIn = t
         val base = if (muted) 0f else volume * duck
         val oldV = (base * (1f - t) * 100).toInt()
@@ -598,9 +602,9 @@ class MainActivity : Activity(), Link.Listener {
             player.volume = newV / 100f
             if (kind == "youtube") web.evaluateJavascript("volume($newV, $muted)", null)
         }
-        // quando a nova começa, a imagem dela aparece por cima da antiga
-        if (kind == "youtube" && t > 0f && web.visibility != View.VISIBLE) web.visibility = View.VISIBLE
-        if (t >= 1f || now - f.since > fadeMs + 20_000) endFade()
+        // o clipe novo aparece por cima só quando já está passando
+        if (kind == "youtube" && fadeStartAt > 0 && web.visibility != View.VISIBLE) web.visibility = View.VISIBLE
+        if (t >= 1f || now - f.since > fadeMs + 25_000) endFade()
     }
 
     private fun applyVolume() {
@@ -716,7 +720,7 @@ class MainActivity : Activity(), Link.Listener {
         overlay.visibility = if (showVideo) View.GONE else View.VISIBLE
         footer.visibility = overlay.visibility
         playerView.visibility = if (kind == "media") View.VISIBLE else View.GONE
-        web.visibility = if (kind == "youtube" && !(fader != null && fadeIn <= 0f)) View.VISIBLE else View.INVISIBLE
+        web.visibility = if (kind == "youtube" && !(fader != null && fadeStartAt == 0L)) View.VISIBLE else View.INVISIBLE
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
         footer.text = "TV: $myName  ·  versão $ver"
     }
