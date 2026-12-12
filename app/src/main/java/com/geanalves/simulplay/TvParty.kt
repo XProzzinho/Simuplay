@@ -220,9 +220,20 @@ class TvParty(
 
     /** o que o celular precisa saber pra mostrar a festa da TV */
     fun info(): JSONObject = JSONObject().put("t", "tvparty").put("url", url() ?: "").put("pin", pin)
-        .put("limit", limit).put("auto", autoDj)
+        .put("limit", limit).put("auto", autoDj).put("wifi_ssid", prefs.getString("wifi_ssid", "") ?: "")
+
+    /** Wi-Fi da festa (nome e senha vêm do celular): vira um QR que conecta direto */
+    private fun wifiQr(): String {
+        val ssid = prefs.getString("wifi_ssid", "") ?: ""
+        if (ssid.isBlank()) return ""
+        val pass = prefs.getString("wifi_pass", "") ?: ""
+        fun esc(v: String) = v.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace(":", "\\:").replace("\"", "\\\"")
+        return if (pass.isEmpty()) "WIFI:T:nopass;S:${esc(ssid)};;" else "WIFI:T:WPA;S:${esc(ssid)};P:${esc(pass)};;"
+    }
 
     fun applyCfg(j: JSONObject) {
+        if (j.has("wifi_ssid")) prefs.edit().putString("wifi_ssid", j.optString("wifi_ssid").take(64))
+            .putString("wifi_pass", j.optString("wifi_pass").take(64)).apply()
         if (j.has("limit")) limit = j.optInt("limit", 3)
         if (j.has("auto")) autoDj = j.optBoolean("auto", true)
         if (j.optBoolean("newPin")) prefs.edit().putString("pin", (1000 + java.util.Random().nextInt(9000)).toString()).apply()
@@ -326,6 +337,7 @@ class TvParty(
             .put("now", current?.takeIf { !ended && driving }?.let { JSONObject().put("title", it.title).put("by", it.by ?: "") })
             .put("items", items).put("count", queue.size).put("left", t)
             .put("idle", driving && (current == null || ended))
+            .put("wifi", wifiQr()).put("wifiName", prefs.getString("wifi_ssid", "") ?: "")
             .put("rank", JSONObject()
                 .put("people", JSONArray().apply { ppl.forEach { put(JSONObject().put("n", it.key).put("c", it.value)) } })
                 .put("songs", JSONArray().apply { songs.forEach { put(JSONObject().put("t", it.key).put("l", it.value)) } }))

@@ -66,6 +66,12 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     // tela de espera: QR grande no meio quando nada está tocando
     private val idleView = FrameLayout(ctx)
     private val qrBig = ImageView(ctx)
+    // QR do Wi-Fi da festa (o dono digita nome e senha no celular)
+    private val qrWifi = ImageView(ctx)
+    private val wifiCol = LinearLayout(ctx)
+    private val wifiName = TextView(ctx)
+    private val partyStep = TextView(ctx)
+    private var wifiKey = ""
     private var idle = false
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
     private var infoShown = true
@@ -97,6 +103,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private fun build() {
         val ctx = context
         removeAllViews(); pill.removeAllViews(); side.removeAllViews(); list.removeAllViews(); qrCard.removeAllViews(); idleView.removeAllViews()
+        wifiCol.removeAllViews()
+        for (v in listOf<View>(qrWifi, wifiCol, wifiName, partyStep)) (v.parent as? android.view.ViewGroup)?.removeView(v)
         for (v in listOf<View>(qr, qrBig, pillAvatar, pillText, pillNext, leftText, list, banner, pill, side, qrCard, idleView, rankCard))
             (v.parent as? android.view.ViewGroup)?.removeView(v)
         // fundo animado (só quando não tem vídeo passando)
@@ -169,20 +177,37 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         ic.addView(text("Aponte a câmera do celular, escolha a música e ela já começa aqui na TV", 18f, Color.parseColor("#CBD5E1"), false).apply {
             gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(18))
         })
-        val qrFrame = FrameLayout(ctx).apply {
+        fun qrBox(img: ImageView, stroke: String) = FrameLayout(ctx).apply {
             background = GradientDrawable().apply {
                 setColor(Color.WHITE); cornerRadius = dp(22).toFloat()
-                setStroke(dp(4), Color.parseColor("#A855F7"))
+                setStroke(dp(4), Color.parseColor(stroke))
             }
             elevation = dp(16).toFloat()
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            addView(img, FrameLayout.LayoutParams(dp(200), dp(200)))
         }
-        qrFrame.addView(qrBig, FrameLayout.LayoutParams(dp(230), dp(230)))
-        ic.addView(qrFrame)
-        ic.addView(text("1. Aponte a câmera   ·   2. Escolha a música   ·   3. Já começa na TV", 16f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(4))
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+        // 1) Wi-Fi
+        wifiCol.orientation = LinearLayout.VERTICAL; wifiCol.gravity = Gravity.CENTER_HORIZONTAL
+        wifiCol.addView(qrBox(qrWifi, "#22D3EE"), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        wifiCol.addView(text("📶  1. Conecte no Wi-Fi", 18f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0) })
+        wifiName.textSize = 14f; wifiName.setTextColor(Color.parseColor("#A5F3FC")); wifiName.gravity = Gravity.CENTER; wifiName.maxLines = 1
+        wifiCol.addView(wifiName)
+        wifiCol.visibility = if (wifiKey.isNotEmpty()) View.VISIBLE else View.GONE
+        row.addView(wifiCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(56) })
+        // 2) festa
+        val partyCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        partyCol.addView(qrBox(qrBig, "#A855F7"), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        partyStep.textSize = 18f; partyStep.setTextColor(Color.WHITE); partyStep.typeface = Typeface.DEFAULT_BOLD; partyStep.gravity = Gravity.CENTER
+        partyStep.setPadding(0, dp(14), 0, 0)
+        partyStep.text = if (wifiKey.isNotEmpty()) "🎵  2. Peça sua música" else "🎵  Peça sua música"
+        partyCol.addView(partyStep)
+        partyCol.addView(text("Escolha e já começa na TV", 14f, Color.parseColor("#E9D5FF"), false).apply { gravity = Gravity.CENTER })
+        row.addView(partyCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        ic.addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        ic.addView(text("O celular precisa estar no mesmo Wi-Fi da TV", 13f, Color.parseColor("#94A3B8"), false).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
         })
-        ic.addView(text("O celular precisa estar no mesmo Wi-Fi da TV", 13f, Color.parseColor("#94A3B8"), false).apply { gravity = Gravity.CENTER })
         idleView.addView(ic, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         idleView.visibility = if (idle) View.VISIBLE else View.GONE
         addView(idleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
@@ -397,6 +422,15 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             qrUrl = url
             try { qr.setImageBitmap(makeQr(url, 256)) } catch (_: Exception) {}
             try { qrBig.setImageBitmap(makeQr(url, 512)) } catch (_: Exception) {}
+        }
+        // Wi-Fi da festa: QR que conecta o celular direto na rede
+        val w = j.optString("wifi")
+        if (w != wifiKey) {
+            wifiKey = w
+            if (w.isNotEmpty()) try { qrWifi.setImageBitmap(makeQr(w, 512)) } catch (_: Exception) {}
+            wifiName.text = j.optString("wifiName")
+            wifiCol.visibility = if (w.isNotEmpty()) View.VISIBLE else View.GONE
+            partyStep.text = if (w.isNotEmpty()) "🎵  2. Peça sua música" else "🎵  Peça sua música"
         }
         setIdle(j.optBoolean("idle") && url.isNotBlank())
         fillRank(j.optJSONObject("rank"))
