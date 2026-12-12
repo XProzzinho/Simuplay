@@ -142,6 +142,7 @@ class MainActivity : Activity(), Link.Listener {
     private lateinit var startToast: LinearLayout
     private lateinit var startToastText: TextView
     private var lastTitle = ""
+    private var ytId = ""
     private var tickN = 0
     private var wasPlaying = false
     private var hasVideo = false
@@ -163,6 +164,46 @@ class MainActivity : Activity(), Link.Listener {
     private var ytHoldUntil = 0L
 
     private val prefs by lazy { getSharedPreferences("simulplay", MODE_PRIVATE) }
+
+    // ------------------------------------------------------------------ modo só música (☰ no controle)
+    /** sem vídeo na tela: o YouTube toca num cantinho minúsculo escondido (ele baixa a qualidade mais baixa)
+     *  e o vídeo dos arquivos nem é decodificado. Na tela fica só a capa e o nome da música. */
+    private var musicMode = false
+    private lateinit var musicView: FrameLayout
+    private lateinit var musicCover: ImageView
+    private lateinit var musicTitle: TextView
+    private var musicCoverId = ""
+    private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun webLp() = if (musicMode) FrameLayout.LayoutParams(px(356), px(200), Gravity.TOP or Gravity.START) // o YouTube exige no mínimo 200 de altura
+        else FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+
+    private fun setMusicMode(on: Boolean) {
+        musicMode = on
+        prefs.edit().putBoolean("music_mode", on).apply()
+        if (::web.isInitialized) { web.layoutParams = webLp(); webAlt.layoutParams = webLp() }
+        for (p in listOfNotNull(player, playerAlt)) p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, on).build()
+        updateMusicView()
+    }
+
+    private fun updateMusicView() {
+        if (!::musicView.isInitialized) return
+        val show = musicMode && !mirrorOn && (kind == "youtube" || (kind == "media" && hasVideo))
+        musicView.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        musicTitle.text = lastTitle.ifBlank { "Tocando…" }
+        val id = if (kind == "youtube") ytId else ""
+        if (id != musicCoverId) {
+            musicCoverId = id
+            musicCover.setImageResource(R.drawable.logo)
+            if (id.isNotEmpty()) Thread {
+                try {
+                    val b = java.net.URL("https://i.ytimg.com/vi/$id/hqdefault.jpg").openStream().use { android.graphics.BitmapFactory.decodeStream(it) }
+                    ui.post { if (musicCoverId == id && b != null) musicCover.setImageBitmap(b) }
+                } catch (_: Exception) {}
+            }.start()
+        }
+    }
     private val myName: String get() = prefs.getString("name", null)?.takeIf { it.isNotBlank() }
         ?: (try { Settings.Global.getString(contentResolver, "device_name") } catch (_: Exception) { null })
         ?: "${Build.MANUFACTURER} ${Build.MODEL}"
@@ -236,8 +277,35 @@ class MainActivity : Activity(), Link.Listener {
 
         web = makeYtWeb()
         webAlt = makeYtWeb()
-        root.addView(webAlt, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        root.addView(web, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        musicMode = prefs.getBoolean("music_mode", false)
+        root.addView(webAlt, webLp())
+        root.addView(web, webLp())
+
+        // tela do modo só música: capa, nome e como voltar pro vídeo (cobre o player escondido)
+        musicView = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#2E1065"), Color.parseColor("#1E1B4B"), Color.parseColor("#0B0618")))
+            visibility = View.GONE
+        }
+        val mcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        musicCover = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            clipToOutline = true
+            background = GradientDrawable().apply { setColor(Color.parseColor("#4C1D95")); cornerRadius = px(22).toFloat() }
+            elevation = px(16).toFloat()
+        }
+        mcol.addView(musicCover, LinearLayout.LayoutParams(px(400), px(225)))
+        musicTitle = TextView(this).apply {
+            textSize = 28f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(px(40), px(24), px(40), 0)
+        }
+        mcol.addView(musicTitle, LinearLayout.LayoutParams(px(760), LinearLayout.LayoutParams.WRAP_CONTENT))
+        mcol.addView(TextView(this).apply {
+            text = "🎵  Modo só música  ·  aperte ☰ no controle pra ver o vídeo"
+            textSize = 15f; setTextColor(Color.parseColor("#C4B5FD")); gravity = Gravity.CENTER; setPadding(0, px(12), 0, 0)
+        })
+        musicView.addView(mcol, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        root.addView(musicView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
@@ -529,6 +597,7 @@ class MainActivity : Activity(), Link.Listener {
             .build()
         val p = ExoPlayer.Builder(this).setLoadControl(load).build()
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, musicMode)
             .setPreferredTextLanguage("pt")
             .setPreferredAudioLanguages("pt", "por")
             .build()
@@ -577,7 +646,7 @@ class MainActivity : Activity(), Link.Listener {
                 // escondida até começar; a antiga continua visível por baixo
                 (web.parent as? android.view.ViewGroup)?.let { root ->
                     root.removeView(web)
-                    root.addView(web, root.indexOfChild(old) + 1, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                    root.addView(web, root.indexOfChild(old) + 1, webLp())
                 }
                 web.visibility = View.INVISIBLE
                 fader = Fader(old, null, SystemClock.elapsedRealtime())
@@ -706,6 +775,14 @@ class MainActivity : Activity(), Link.Listener {
 
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (locked) return lockedKey(e)
+        if ((e.keyCode == KeyEvent.KEYCODE_MENU || e.keyCode == KeyEvent.KEYCODE_DPAD_UP) && kind != "" &&
+            !(updateBar.visibility == View.VISIBLE && updateBtn.hasFocus())) {
+            if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) {
+                setMusicMode(!musicMode)
+                showOsd(if (musicMode) "🎵  Só música (vídeo escondido)" else "🎬  Vídeo de volta")
+            }
+            return true
+        }
         if (host == null || (kind == "" ) || updateBar.visibility == View.VISIBLE && updateBtn.hasFocus()) return super.dispatchKeyEvent(e)
         val k = when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
@@ -850,6 +927,7 @@ class MainActivity : Activity(), Link.Listener {
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
         footer.text = "TV: $myName  ·  versão $ver"
         if (::party.isInitialized) updateHome()
+        updateMusicView()
     }
 
     // ------------------------------------------------------------------ conexão
@@ -1002,6 +1080,7 @@ class MainActivity : Activity(), Link.Listener {
                 web.loaded = true
             }
             val id = url.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+            ytId = id
             ytPrimed = false; ytHoldUntil = 0
             if (web.ready) web.evaluateJavascript("load('$id')", null) else web.pending = id
         } else {
