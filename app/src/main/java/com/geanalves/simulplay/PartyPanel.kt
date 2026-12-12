@@ -63,6 +63,10 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var qrUrl = ""
     private val pillNext = TextView(ctx)
     private val qrCard = LinearLayout(ctx)
+    // tela de espera: QR grande no meio quando nada está tocando
+    private val idleView = FrameLayout(ctx)
+    private val qrBig = ImageView(ctx)
+    private var idle = false
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
     private var infoShown = true
     private val banner = TextView(ctx)
@@ -88,8 +92,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     private fun build() {
         val ctx = context
-        removeAllViews(); pill.removeAllViews(); side.removeAllViews(); list.removeAllViews(); qrCard.removeAllViews()
-        for (v in listOf<View>(qr, pillAvatar, pillText, pillNext, leftText, list, banner, pill, side, qrCard))
+        removeAllViews(); pill.removeAllViews(); side.removeAllViews(); list.removeAllViews(); qrCard.removeAllViews(); idleView.removeAllViews()
+        for (v in listOf<View>(qr, qrBig, pillAvatar, pillText, pillNext, leftText, list, banner, pill, side, qrCard, idleView))
             (v.parent as? android.view.ViewGroup)?.removeView(v)
         // fundo animado (só quando não tem vídeo passando)
         bg.style = style
@@ -144,6 +148,41 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             bottomMargin = dp(24); leftMargin = dp(27)
         })
 
+        // tela de espera: "O DJ da festa é você!" com o QR grande no meio
+        idleView.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.argb(240, 46, 16, 84), Color.argb(245, 13, 11, 31), Color.argb(240, 20, 33, 84)))
+        val ic = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val title = TextView(ctx).apply {
+            text = "🎧  O DJ DA FESTA É VOCÊ!  🎶"; textSize = 34f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
+            setTextColor(Color.WHITE); setShadowLayer(18f, 0f, 0f, Color.argb(160, 168, 85, 247))
+            addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
+                (v as TextView).paint.shader = android.graphics.LinearGradient(0f, 0f, (r - l).toFloat(), 0f,
+                    intArrayOf(Color.parseColor("#22D3EE"), Color.parseColor("#818CF8"), Color.parseColor("#E879F9")), null,
+                    android.graphics.Shader.TileMode.CLAMP)
+            }
+        }
+        ic.addView(title)
+        ic.addView(text("Aponte a câmera do celular, escolha a música e ela já começa aqui na TV", 18f, Color.parseColor("#CBD5E1"), false).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(18))
+        })
+        val qrFrame = FrameLayout(ctx).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE); cornerRadius = dp(22).toFloat()
+                setStroke(dp(4), Color.parseColor("#A855F7"))
+            }
+            elevation = dp(16).toFloat()
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        qrFrame.addView(qrBig, FrameLayout.LayoutParams(dp(230), dp(230)))
+        ic.addView(qrFrame)
+        ic.addView(text("1. Aponte a câmera   ·   2. Escolha a música   ·   3. Já começa na TV", 16f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, dp(4))
+        })
+        ic.addView(text("O celular precisa estar no mesmo Wi-Fi da TV", 13f, Color.parseColor("#94A3B8"), false).apply { gravity = Gravity.CENTER })
+        idleView.addView(ic, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        idleView.visibility = if (idle) View.VISIBLE else View.GONE
+        addView(idleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
         // aviso de pedido novo (em cima, no meio)
         banner.textSize = 16f; banner.setTextColor(Color.WHITE); banner.typeface = Typeface.DEFAULT_BOLD
         banner.background = round(th.bannerBg, if (style == "laser") 6 else 999, th.bannerStroke)
@@ -173,6 +212,21 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     }
 
     /** com vídeo passando o fundo some e fica só o vídeo por trás */
+    /** nada tocando: mostra a tela de espera com o QR grande (e esconde o resto) */
+    private fun setIdle(on: Boolean) {
+        if (on == idle) { if (on) { pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE }; return }
+        idle = on
+        idleView.animate().cancel()
+        if (on) {
+            idleView.visibility = View.VISIBLE; idleView.alpha = 0f; idleView.animate().alpha(1f).setDuration(400).start()
+            pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE
+        } else {
+            idleView.animate().alpha(0f).setDuration(300).withEndAction { idleView.visibility = View.GONE }.start()
+            qrCard.visibility = View.VISIBLE
+            listShown = !listShown; applyCycle(true)
+        }
+    }
+
     fun setVideo(on: Boolean) {
         if (on == videoOn) return
         videoOn = on
@@ -293,7 +347,9 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         if (url != qrUrl && url.isNotBlank()) {
             qrUrl = url
             try { qr.setImageBitmap(makeQr(url, 256)) } catch (_: Exception) {}
+            try { qrBig.setImageBitmap(makeQr(url, 512)) } catch (_: Exception) {}
         }
+        setIdle(j.optBoolean("idle") && url.isNotBlank())
     }
 
     /** cartão grande: a próxima música, com capa e contagem */
@@ -394,6 +450,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun applyCycle(now: Boolean) {
+        if (idle) { side.visibility = View.GONE; return }
         val t = android.os.SystemClock.elapsedRealtime()
         // explicação do QR code: aparece 20 s a cada 2 minutos (o QR fica sempre)
         val info = (System.currentTimeMillis() / 1000) % 120 < 20
