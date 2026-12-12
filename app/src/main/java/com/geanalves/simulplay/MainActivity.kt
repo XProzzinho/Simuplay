@@ -933,7 +933,10 @@ class MainActivity : Activity(), Link.Listener {
 
     private fun onLoad(j: JSONObject) {
         val fade = j.optLong("fade", 0)
-        if (fade > 0) beginFade(fade) else endFade()
+        // trocar de música no YouTube: o clipe antigo fica na tela até o novo começar de verdade
+        // (sem tela preta/branca nem botão de pausa no meio); sem passagem, a troca é rapidinha
+        val ytToYt = kind == "youtube" && j.optString("kind") == "youtube" && state?.playing == true
+        if (fade > 0) beginFade(fade) else if (ytToYt) beginFade(400) else endFade()
         stopMedia()
         currentId = j.optInt("id")
         state = null

@@ -99,6 +99,16 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val rQrLabel = TextView(ctx)
     private var radioOn = false      // tem música da festa tocando com vídeo
     private var radioShown = false   // a barra está na tela (aparece 10 s a cada minuto)
+    // com a barra escondida o QR desce pro cartãozinho do canto de baixo
+    private val rCorner = LinearLayout(ctx)
+    private val rCornerQr = ImageView(ctx)
+    private var cornerOn = false
+    // aviso de pedido novo: cartão com a capa que entra pela direita, lá em cima
+    private val req = LinearLayout(ctx)
+    private val reqCover = FrameLayout(ctx)
+    private val reqKicker = TextView(ctx)
+    private val reqTitle = TextView(ctx)
+    private val reqSub = TextView(ctx)
     private val carCol = LinearLayout(ctx)
     private val carRows = ArrayList<TextView>()
     private var carIdx = -1
@@ -370,6 +380,82 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         addView(banner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
             topMargin = dp(84); leftMargin = dp(27)
         })
+
+        // cartãozinho do QR no canto de baixo (quando a barra some)
+        for (v in listOf<View>(rCorner, rCornerQr, req, reqCover, reqKicker, reqTitle, reqSub)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        rCorner.removeAllViews()
+        rCorner.orientation = LinearLayout.HORIZONTAL; rCorner.gravity = Gravity.CENTER_VERTICAL
+        rCorner.background = GradientDrawable().apply {
+            setColor(Color.argb(205, 15, 12, 30)); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.argb(40, 255, 255, 255))
+        }
+        rCorner.setPadding(dp(10), dp(10), dp(16), dp(10))
+        rCorner.addView(FrameLayout(ctx).apply {
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() }
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            addView(rCornerQr, FrameLayout.LayoutParams(dp(104), dp(104)))
+        })
+        rCorner.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
+            addView(text("🎵 Peça a sua", 16f, Color.WHITE, true))
+            addView(text("Aponte a câmera\ne escolha a música", 12f, Color.parseColor("#CBD5E1"), false).apply { maxLines = 2; setPadding(0, dp(4), 0, 0) })
+        }, LinearLayout.LayoutParams(dp(140), LayoutParams.WRAP_CONTENT))
+        rCorner.visibility = if (cornerOn) View.VISIBLE else View.GONE
+        addView(rCorner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = dp(18); bottomMargin = dp(18)
+        })
+
+        // aviso de pedido novo (cartão com capa, entra pela direita)
+        req.removeAllViews(); reqCover.removeAllViews()
+        req.orientation = LinearLayout.HORIZONTAL; req.gravity = Gravity.CENTER_VERTICAL
+        req.background = android.graphics.drawable.LayerDrawable(arrayOf(
+            GradientDrawable().apply { setColor(Color.parseColor("#22D3EE")); cornerRadius = dp(14).toFloat() },
+            GradientDrawable().apply { setColor(Color.argb(235, 15, 12, 30)); cornerRadius = dp(14).toFloat() },
+        )).apply { setLayerInset(1, dp(4), 0, 0, 0) }
+        req.elevation = dp(12).toFloat()
+        req.setPadding(dp(14), dp(12), dp(18), dp(12))
+        reqCover.clipToOutline = true
+        reqCover.background = GradientDrawable().apply { setColor(Color.parseColor("#1E3A8A")); cornerRadius = dp(9).toFloat() }
+        req.addView(reqCover, LinearLayout.LayoutParams(dp(84), dp(56)))
+        val rc = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0) }
+        reqKicker.textSize = 11f; reqKicker.typeface = Typeface.DEFAULT_BOLD; reqKicker.letterSpacing = 0.06f; reqKicker.setTextColor(Color.parseColor("#A5F3FC"))
+        reqTitle.textSize = 19f; reqTitle.typeface = Typeface.DEFAULT_BOLD; reqTitle.setTextColor(Color.WHITE); reqTitle.maxLines = 1; reqTitle.ellipsize = TextUtils.TruncateAt.END
+        reqSub.textSize = 12f; reqSub.setTextColor(Color.parseColor("#CBD5E1")); reqSub.maxLines = 1; reqSub.ellipsize = TextUtils.TruncateAt.END
+        rc.addView(reqKicker); rc.addView(reqTitle); rc.addView(reqSub)
+        req.addView(rc, LinearLayout.LayoutParams(dp(250), LayoutParams.WRAP_CONTENT))
+        req.visibility = View.GONE
+        addView(req, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(28); rightMargin = dp(28)
+        })
+    }
+
+    /** pedido novo: o cartão entra pela direita, fica 7 s e sai (não mexe no vídeo) */
+    private fun showRequest(nw: JSONObject, j: JSONObject) {
+        val by = nw.optString("by").ifBlank { "alguém" }
+        val idx = nw.optInt("idx", -1)
+        val item = j.optJSONArray("items")?.optJSONObject(idx)
+        val now = nw.optBoolean("now")
+        val clean = nw.optString("title").replace(Regex("""\s*[\(\[][^\)\]]*[\)\]]"""), "").trim()
+        reqKicker.text = if (now) "TOCANDO AGORA" else "ENTROU NA FILA"
+        reqTitle.text = clean.substringAfter(" - ", clean)
+        reqSub.text = if (now) "pedido de $by" else "pedido de $by · toca em ${fmt(nw.optLong("in"))}"
+        reqCover.removeAllViews()
+        val src = item ?: j.optJSONObject("now")?.takeIf { now }
+        if (src != null && src.optString("thumb").isNotBlank())
+            reqCover.addView(cover(src, 84, 9), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        reqCover.visibility = if (reqCover.childCount > 0) View.VISIBLE else View.GONE
+        removeCallbacks(hideReq)
+        req.animate().cancel()
+        req.visibility = View.VISIBLE
+        req.post {
+            req.translationX = (req.width + dp(40)).toFloat(); req.alpha = 1f
+            req.animate().translationX(0f).setDuration(450).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
+        postDelayed(hideReq, 7_000)
+    }
+
+    private val hideReq = Runnable {
+        req.animate().translationX((req.width + dp(40)).toFloat()).setDuration(400)
+            .withEndAction { req.visibility = View.GONE }.start()
     }
 
     private fun round(color: Int, r: Int, stroke: Int = 0) = GradientDrawable().apply {
@@ -509,6 +595,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     /** a barra fica escondida e aparece 10 s a cada minuto (no mesmo segundo em todas as TVs) */
     private fun applyRadioShow() {
         val show = radioOn && (System.currentTimeMillis() / 1000) % 60 >= 50
+        setCorner(radioOn && !show)
         if (show == radioShown) return
         radioShown = show
         radio.animate().cancel()
@@ -520,12 +607,29 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             .withEndAction { if (!radioShown) radio.visibility = View.GONE }.start()
     }
 
+    /** QR no cartãozinho do canto de baixo: desce da barra quando ela some e volta quando ela aparece */
+    private fun setCorner(on: Boolean) {
+        if (on == cornerOn) return
+        cornerOn = on
+        rCorner.animate().cancel()
+        if (on) {
+            syncRadioQr()
+            rCorner.visibility = View.VISIBLE; rCorner.alpha = 0f
+            rCorner.translationY = dp(36).toFloat(); rCorner.scaleX = 0.85f; rCorner.scaleY = 0.85f
+            rCorner.pivotX = 0f; rCorner.pivotY = dp(140).toFloat()
+            rCorner.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay(250).setDuration(500)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        } else rCorner.animate().alpha(0f).translationY(dp(36).toFloat()).setStartDelay(0).setDuration(300)
+            .withEndAction { if (!cornerOn) rCorner.visibility = View.GONE }.start()
+    }
+
     /** QR da barra (música; o Wi-Fi entra a cada 10 s se estiver configurado) e o carrossel das frases */
     private fun syncRadioQr() {
         val wifi = qrWifiBmp
         val showWifi = wifi != null && (System.currentTimeMillis() / 10_000) % 2 == 0L
         val bmp = if (showWifi) wifi else qrPartyBmp
         if (rQr.tag !== bmp) { rQr.tag = bmp; rQr.setImageBitmap(bmp) }
+        if (rCornerQr.tag !== bmp) { rCornerQr.tag = bmp; rCornerQr.setImageBitmap(bmp) }
         // carrossel: troca de frase a cada 3 s; a de cima sobe e a de baixo vira a principal
         val idx = ((System.currentTimeMillis() / 3_000) % PHRASES.size).toInt()
         if (idx == carIdx || carRows.size < 4) return
@@ -604,11 +708,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
                 newIdx = nw.optInt("idx", -1)
                 forceUntil = android.os.SystemClock.elapsedRealtime() + 30_000
                 val by = nw.optString("by").ifBlank { "alguém" }
-                banner.text = if (nw.optBoolean("now")) "Pedido de $by: ${nw.optString("title")} · tocando agora"
-                    else "Pedido novo de $by: ${nw.optString("title")} · toca em ${fmt(nw.optLong("in"))}"
-                banner.visibility = View.VISIBLE
-                banner.alpha = 0f; banner.animate().alpha(1f).setDuration(250).start()
-                removeCallbacks(hideBanner); postDelayed(hideBanner, 12_000)
+                // aviso de pedido novo: cartão com a capa que entra pela direita (o vídeo continua normal)
+                if (by.isNotEmpty()) showRequest(nw, j)
                 applyCycle(true)
             }
         } else if (nw != null) newIdx = nw.optInt("idx", -1)
@@ -811,7 +912,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             else rankCard.animate().alpha(0f).setDuration(400).withEndAction { rankCard.visibility = View.GONE }.start()
         }
         applyRadioShow()
-        if (idle || radioOn) { side.visibility = View.GONE; if (radioShown) syncRadioQr(); return }
+        if (idle || radioOn) { side.visibility = View.GONE; if (radioOn) syncRadioQr(); return }
         val t = android.os.SystemClock.elapsedRealtime()
         // com Wi-Fi: o QR do canto troca entre Wi-Fi e música a cada 10 s (a explicação longa fica escondida)
         val wifiBmp = qrWifiBmp
