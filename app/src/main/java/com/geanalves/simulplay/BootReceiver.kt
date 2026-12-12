@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Abre o Simul TV quando a TV liga (se o celular deixou ligado essa opção). */
+/** Abre o BeatTV quando a TV liga (se o celular deixou ligado essa opção). */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val a = intent.action ?: return

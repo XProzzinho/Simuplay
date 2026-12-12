@@ -78,7 +78,7 @@ class BtSimTest {
         bt.handle(JSONObject().put("op", "state"))
         val st = lastState(sent)
         println("Android 12 sem permissão -> " + st)
-        assertFalse(st.getBoolean("perm")) // celular mostra o botão "Abrir permissões do Simul TV na TV"
+        assertFalse(st.getBoolean("perm")) // celular mostra o botão "Abrir permissões do BeatTV na TV"
     }
 
     @Test @Config(sdk = [31])
