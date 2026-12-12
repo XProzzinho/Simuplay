@@ -305,6 +305,8 @@ class MainActivity : Activity(), Link.Listener {
             setPadding(0, dp(30), 0, 0); gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         root.addView(overlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // tela inicial animada (ensina a pedir música): fica por cima da tela roxa, por baixo da festa
+        root.addView(homeHolder, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         footer = TextView(this).apply {
             textSize = 15f; setTextColor(SOFT); setPadding(dp(24), dp(14), dp(24), dp(14))
@@ -375,6 +377,7 @@ class MainActivity : Activity(), Link.Listener {
 
         // modo festa: fila no canto do vídeo
         party = PartyPanel(this)
+        party.onHomeData = { pushHome() }
         root.addView(party, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
 
@@ -466,7 +469,7 @@ class MainActivity : Activity(), Link.Listener {
             mirror.stop()
             mirrorBox.visibility = View.GONE
             if (audio.isRunning()) caixinha.show(phoneName)
-            return
+            updateHome(); return
         }
         stopMedia()
         caixinha.hide()
@@ -476,6 +479,7 @@ class MainActivity : Activity(), Link.Listener {
         mirrorOn = true
         mirrorBox.visibility = View.VISIBLE
         startMirrorIfReady()
+        updateHome()
     }
 
     /** encaixa a imagem do celular na tela da TV sem esticar */
@@ -802,6 +806,41 @@ class MainActivity : Activity(), Link.Listener {
         if (Updater.stage == Updater.Stage.READY) Updater.install(this) else Updater.download(this, thenInstall = true)
     }
 
+    private val homeHolder by lazy { FrameLayout(this) }
+    private var homeWeb: WebView? = null
+
+    /** tela inicial animada: aparece sempre que não tem vídeo, espelho nem caixinha */
+    private fun updateHome() {
+        val show = overlay.visibility == View.VISIBLE && !mirrorOn && !audio.isRunning()
+        if (show && homeWeb == null) {
+            try {
+                val w = WebView(this)
+                w.settings.javaScriptEnabled = true
+                w.setBackgroundColor(Color.parseColor("#1E1B4B"))
+                w.isFocusable = false
+                w.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) { pushHome() }
+                }
+                w.loadUrl("file:///android_asset/inicio.html")
+                homeHolder.addView(w, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                homeWeb = w
+            } catch (_: Exception) { homeWeb = null } // sem WebView: fica a tela roxa simples
+        } else if (!show && homeWeb != null) {
+            val w = homeWeb!!
+            homeWeb = null
+            homeHolder.removeView(w)
+            try { w.loadUrl("about:blank"); w.destroy() } catch (_: Exception) {}
+        }
+        if (homeWeb != null) footer.visibility = View.GONE
+        pushHome()
+    }
+
+    private fun pushHome() {
+        val w = homeWeb ?: return
+        val st = statusText.text.toString().substringBefore('\n')
+        w.evaluateJavascript(party.homeJs() + "setStatus(${JSONObject.quote("📺 $myName  ·  $st")});", null)
+    }
+
     private fun updateOverlay() {
         val showVideo = (kind == "media" && hasVideo) || (kind == "youtube")
         overlay.visibility = if (showVideo) View.GONE else View.VISIBLE
@@ -810,6 +849,7 @@ class MainActivity : Activity(), Link.Listener {
         web.visibility = if (kind == "youtube" && !(fader != null && fadeStartAt == 0L)) View.VISIBLE else View.INVISIBLE
         val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
         footer.text = "TV: $myName  ·  versão $ver"
+        if (::party.isInitialized) updateHome()
     }
 
     // ------------------------------------------------------------------ conexão

@@ -138,6 +138,16 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var idleWeb: android.webkit.WebView? = null
     private var idleQrData = ""
     private var idleWifiData = ""
+    private var partyOn = false
+    /** a tela inicial animada (na MainActivity) quer saber quando o QR muda */
+    var onHomeData: (() -> Unit)? = null
+
+    /** comandos pra página da tela inicial: QR da festa (vazio = festa desligada) e Wi-Fi */
+    fun homeJs(): String {
+        val q = if (partyOn) idleQrData else ""
+        val w = if (partyOn) idleWifiData else ""
+        return "setQr('$q');setWifi('$w', ${JSONObject.quote(wifiName.text.toString())});"
+    }
     private val rCornerStep = TextView(ctx)
     private var cornerStep = -1
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
@@ -533,8 +543,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun pushIdleQr() {
-        if (idleQrData.isNotEmpty()) idleWeb?.evaluateJavascript("setQr('$idleQrData')", null)
-        idleWeb?.evaluateJavascript("setWifi('$idleWifiData', ${JSONObject.quote(wifiName.text.toString())})", null)
+        onHomeData?.invoke()
     }
 
     private fun dropIdleWeb() {
@@ -550,8 +559,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         idle = on
         idleView.animate().cancel()
         if (on) {
-            showIdleWeb()
-            idleView.visibility = View.VISIBLE; idleView.alpha = 0f; idleView.animate().alpha(1f).setDuration(400).start()
+            // a tela de espera agora é a tela inicial animada do app (fica por baixo deste painel)
             pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE
         } else {
             idleView.animate().alpha(0f).setDuration(300).withEndAction { idleView.visibility = View.GONE; dropIdleWeb() }.start()
@@ -748,8 +756,9 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     /** chega do celular a cada 2 s */
     fun update(j: JSONObject) {
-        if (!j.optBoolean("on")) { visibility = View.GONE; last = null; return }
+        if (!j.optBoolean("on")) { visibility = View.GONE; last = null; if (partyOn) { partyOn = false; pushIdleQr() }; return }
         visibility = View.VISIBLE
+        if (!partyOn) { partyOn = true; pushIdleQr() }
         last = j
         if (j.has("style")) setStyle(j.optString("style"))
         val nw = j.optJSONObject("new")
