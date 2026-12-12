@@ -63,14 +63,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var qrUrl = ""
     private val pillNext = TextView(ctx)
     private val qrCard = LinearLayout(ctx)
-    // tela de espera: QR grande no meio quando nada está tocando
-    private val idleView = FrameLayout(ctx)
-    private val qrBig = ImageView(ctx)
     // QR do Wi-Fi da festa (o dono digita nome e senha no celular)
-    private val qrWifi = ImageView(ctx)
-    private val wifiCol = LinearLayout(ctx)
     private val wifiName = TextView(ctx)
-    private val partyStep = TextView(ctx)
     private var wifiKey = ""
     // QR do canto durante o vídeo: troca sozinho entre Wi-Fi e música a cada 10 s
     private var qrPartyBmp: Bitmap? = null
@@ -83,7 +77,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     // ---------------------------------------------------------------- barra de rádio (durante o vídeo)
     private val radio = FrameLayout(ctx)
-    private val rCover = FrameLayout(ctx)
     private val rEq = EqView(ctx)
     private val rBy = TextView(ctx)
     private val rTitle = TextView(ctx)
@@ -96,7 +89,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val rNextCol = LinearLayout(ctx)
     private val rDivider = View(ctx)
     private val rQr = ImageView(ctx)
-    private val rQrLabel = TextView(ctx)
     private var radioOn = false      // tem música da festa tocando com vídeo
     private var radioShown = false   // a barra está na tela (aparece 10 s a cada minuto)
     // com a barra escondida o QR desce pro cartãozinho do canto de baixo
@@ -114,7 +106,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var carIdx = -1
     private fun carBase() = (dp(QR_DP + 8) - dp(ROW_DP)) / 2f - dp(ROW_DP)
     private var rPos = 0L; private var rDur = 0L; private var rAt = 0L; private var rPlaying = false
-    private var rCoverKey = ""; private var rNextKey = ""
+    private var rNextKey = ""
 
     /** equalizador animado (só anima com música tocando) */
     private inner class EqView(c: android.content.Context) : View(c) {
@@ -134,8 +126,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         }
     }
     private var idle = false
-    // tela de espera animada (ensina a pedir música): página leve, só existe enquanto nada toca
-    private var idleWeb: android.webkit.WebView? = null
+    // QR da festa e do Wi-Fi em imagem, pra tela inicial do app
     private var idleQrData = ""
     private var idleWifiData = ""
     private var partyOn = false
@@ -153,7 +144,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private var cornerStep = -1
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
     private var infoShown = true
-    private val banner = TextView(ctx)
     // ranking da festa: aparece 15 s a cada 5 minutos
     private val rankCard = LinearLayout(ctx)
     private var rankKey = ""
@@ -180,10 +170,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     private fun build() {
         val ctx = context
-        removeAllViews(); pill.removeAllViews(); side.removeAllViews(); list.removeAllViews(); qrCard.removeAllViews(); idleView.removeAllViews()
-        wifiCol.removeAllViews()
-        for (v in listOf<View>(qrWifi, wifiCol, wifiName, partyStep)) (v.parent as? android.view.ViewGroup)?.removeView(v)
-        for (v in listOf<View>(qr, qrBig, pillAvatar, pillText, pillNext, leftText, list, banner, pill, side, qrCard, idleView, rankCard))
+        removeAllViews(); pill.removeAllViews(); side.removeAllViews(); list.removeAllViews(); qrCard.removeAllViews()
+        for (v in listOf<View>(qr, pillAvatar, pillText, pillNext, leftText, list, pill, side, qrCard, rankCard))
             (v.parent as? android.view.ViewGroup)?.removeView(v)
         // fundo animado (só quando não tem vídeo passando)
         bg.style = style
@@ -251,10 +239,10 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         })
 
         // barra de rádio: embaixo, de ponta a ponta (capa, nome, tempo, as próximas 3 e o QR)
-        for (v in listOf<View>(rCover, rEq, rBy, rTitle, rArtist, rPosText, rDurText, rFill, rTrack, rNext, rNextCol, rDivider, rQr, rQrLabel, carCol))
+        for (v in listOf<View>(rEq, rBy, rTitle, rArtist, rPosText, rDurText, rFill, rTrack, rNext, rNextCol, rDivider, rQr, carCol))
             (v.parent as? android.view.ViewGroup)?.removeView(v)
-        radio.removeAllViews(); rTrack.removeAllViews(); rNext.removeAllViews(); rNextCol.removeAllViews(); rCover.removeAllViews()
-        rCoverKey = ""; rNextKey = ""
+        radio.removeAllViews(); rTrack.removeAllViews(); rNext.removeAllViews(); rNextCol.removeAllViews()
+        rNextKey = ""
         radio.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.TRANSPARENT, Color.argb(215, 8, 6, 20), Color.argb(240, 8, 6, 20)))
         val rRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(dp(27), dp(34), dp(27), dp(18)) }
@@ -320,57 +308,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         radio.visibility = if (radioShown) View.VISIBLE else View.GONE
         addView(radio, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
 
-        // tela de espera: "O DJ da festa é você!" com o QR grande no meio
-        idleView.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.argb(240, 46, 16, 84), Color.argb(245, 13, 11, 31), Color.argb(240, 20, 33, 84)))
-        val ic = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        val title = TextView(ctx).apply {
-            text = "🎧  O DJ DA FESTA É VOCÊ!  🎶"; textSize = 34f; typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setTextColor(Color.WHITE); setShadowLayer(18f, 0f, 0f, Color.argb(160, 168, 85, 247))
-            addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
-                (v as TextView).paint.shader = android.graphics.LinearGradient(0f, 0f, (r - l).toFloat(), 0f,
-                    intArrayOf(Color.parseColor("#22D3EE"), Color.parseColor("#818CF8"), Color.parseColor("#E879F9")), null,
-                    android.graphics.Shader.TileMode.CLAMP)
-            }
-        }
-        ic.addView(title)
-        ic.addView(text("Aponte a câmera do celular, escolha a música e ela já começa aqui na TV", 18f, Color.parseColor("#CBD5E1"), false).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(18))
-        })
-        fun qrBox(img: ImageView, stroke: String) = FrameLayout(ctx).apply {
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE); cornerRadius = dp(22).toFloat()
-                setStroke(dp(4), Color.parseColor(stroke))
-            }
-            elevation = dp(16).toFloat()
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            addView(img, FrameLayout.LayoutParams(dp(200), dp(200)))
-        }
-        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
-        // 1) Wi-Fi
-        wifiCol.orientation = LinearLayout.VERTICAL; wifiCol.gravity = Gravity.CENTER_HORIZONTAL
-        wifiCol.addView(qrBox(qrWifi, "#22D3EE"), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        wifiCol.addView(text("📶  1. Conecte no Wi-Fi", 18f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, 0) })
-        wifiName.textSize = 14f; wifiName.setTextColor(Color.parseColor("#A5F3FC")); wifiName.gravity = Gravity.CENTER; wifiName.maxLines = 1
-        wifiCol.addView(wifiName)
-        wifiCol.visibility = if (wifiKey.isNotEmpty()) View.VISIBLE else View.GONE
-        row.addView(wifiCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(56) })
-        // 2) festa
-        val partyCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        partyCol.addView(qrBox(qrBig, "#A855F7"), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        partyStep.textSize = 18f; partyStep.setTextColor(Color.WHITE); partyStep.typeface = Typeface.DEFAULT_BOLD; partyStep.gravity = Gravity.CENTER
-        partyStep.setPadding(0, dp(14), 0, 0)
-        partyStep.text = if (wifiKey.isNotEmpty()) "🎵  2. Peça sua música" else "🎵  Peça sua música"
-        partyCol.addView(partyStep)
-        partyCol.addView(text("Escolha e já começa na TV", 14f, Color.parseColor("#E9D5FF"), false).apply { gravity = Gravity.CENTER })
-        row.addView(partyCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        ic.addView(row, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        ic.addView(text("O celular precisa estar no mesmo Wi-Fi da TV", 13f, Color.parseColor("#94A3B8"), false).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0)
-        })
-        idleView.addView(ic, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        idleView.visibility = if (idle) View.VISIBLE else View.GONE
-        addView(idleView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         // ranking da festa (em cima, à esquerda)
         rankCard.orientation = LinearLayout.VERTICAL
@@ -385,18 +322,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             topMargin = dp(24); leftMargin = dp(27)
         })
 
-        // aviso de pedido novo (em cima, no meio)
-        banner.textSize = 16f; banner.setTextColor(Color.WHITE); banner.typeface = Typeface.DEFAULT_BOLD
-        banner.background = round(th.bannerBg, if (style == "laser") 6 else 999, th.bannerStroke)
-        banner.setTextColor(th.bannerText)
-        banner.setPadding(dp(22), dp(10), dp(22), dp(10))
-        banner.gravity = Gravity.CENTER
-        banner.maxLines = 1; banner.ellipsize = TextUtils.TruncateAt.END
-        banner.visibility = View.GONE
-        banner.maxWidth = resources.displayMetrics.widthPixels - dp(27 + 270 + 27 + 24)
-        addView(banner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
-            topMargin = dp(84); leftMargin = dp(27)
-        })
 
         // cartãozinho do QR no canto de baixo (quando a barra some)
         for (v in listOf<View>(rCorner, rCornerQr, req, reqCover, reqKicker, reqTitle, reqSub)) (v.parent as? android.view.ViewGroup)?.removeView(v)
@@ -615,44 +540,18 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rankCard.addView(cols)
     }
 
-    /** tela de espera animada: aponte a câmera → busque a música → toca na TV */
-    private fun showIdleWeb() {
-        if (idleWeb != null) return
-        try {
-            val w = android.webkit.WebView(context)
-            w.settings.javaScriptEnabled = true
-            w.setBackgroundColor(Color.parseColor("#1E1B4B"))
-            w.isFocusable = false
-            w.webViewClient = object : android.webkit.WebViewClient() {
-                override fun onPageFinished(view: android.webkit.WebView?, url: String?) { pushIdleQr() }
-            }
-            w.loadUrl("file:///android_asset/inicio.html")
-            idleView.addView(w, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            idleWeb = w
-        } catch (_: Exception) { idleWeb = null } // sem WebView: fica a tela simples com o QR
-    }
-
     private fun pushIdleQr() {
         onHomeData?.invoke()
-    }
-
-    private fun dropIdleWeb() {
-        val w = idleWeb ?: return
-        idleWeb = null
-        idleView.removeView(w)
-        try { w.loadUrl("about:blank"); w.destroy() } catch (_: Exception) {}
     }
 
     /** nada tocando: mostra a tela de espera com o QR grande (e esconde o resto) */
     private fun setIdle(on: Boolean) {
         if (on == idle) { if (on) { pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE }; return }
         idle = on
-        idleView.animate().cancel()
         if (on) {
-            // a tela de espera agora é a tela inicial animada do app (fica por baixo deste painel)
+            // nada tocando: quem aparece é a tela inicial do app (por baixo deste painel)
             pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE
         } else {
-            idleView.animate().alpha(0f).setDuration(300).withEndAction { idleView.visibility = View.GONE; dropIdleWeb() }.start()
             qrCard.visibility = View.VISIBLE
             listShown = !listShown; applyCycle(true)
         }
@@ -692,8 +591,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             if (likes > 0) "👍 $likes" else null).joinToString("  ·  ")
         rPos = now.optLong("pos"); rDur = now.optLong("dur"); rAt = android.os.SystemClock.elapsedRealtime(); rPlaying = now.optBoolean("playing", true)
         rEq.on = rPlaying; rEq.invalidate()
-        val ck = now.optString("thumb") + now.optString("title") + covers.size
-        rCoverKey = ck
         val items = j.optJSONArray("items")
         val nk = buildString { for (k in 0 until minOf(3, items?.length() ?: 0)) items!!.optJSONObject(k)?.let { append(it.optString("title")).append('|') }; append(covers.size) }
         if (nk != rNextKey) {
@@ -937,7 +834,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             try { qrPartyBmp = fancyQr(url, 300, MUSIC_A, MUSIC_B, "🎵"); qr.setImageBitmap(qrPartyBmp); swapPhase = -1 } catch (_: Exception) {}
             try {
                 val big = fancyQr(url, 600, MUSIC_A, MUSIC_B, "🎵")
-                qrBig.setImageBitmap(big)
                 val out = java.io.ByteArrayOutputStream()
                 big.compress(Bitmap.CompressFormat.PNG, 100, out)
                 idleQrData = "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
@@ -950,7 +846,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             wifiKey = w
             if (w.isNotEmpty()) try {
                 val wb = fancyQr(w, 600, WIFI_A, WIFI_B, "📶")
-                qrWifi.setImageBitmap(wb)
                 val out = java.io.ByteArrayOutputStream()
                 wb.compress(Bitmap.CompressFormat.PNG, 100, out)
                 idleWifiData = "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
@@ -960,8 +855,6 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             if (w.isEmpty()) idleWifiData = ""
             wifiName.text = j.optString("wifiName")
             pushIdleQr()
-            wifiCol.visibility = if (w.isNotEmpty()) View.VISIBLE else View.GONE
-            partyStep.text = if (w.isNotEmpty()) "🎵  2. Peça sua música" else "🎵  Peça sua música"
         }
         setIdle(j.optBoolean("idle") && url.isNotBlank())
         fillRadio(j)
@@ -1058,7 +951,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         }.start()
     }
 
-    private val hideBanner = Runnable { banner.animate().alpha(0f).setDuration(400).withEndAction { banner.visibility = View.GONE }.start() }
+
 
     /** a lista aparece a cada 1 minuto e fica 30 s; um pedido novo mostra na hora */
     private val cycle = object : Runnable {
@@ -1182,10 +1075,4 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val WIFI_A = Color.parseColor("#0369A1")
     private val WIFI_B = Color.parseColor("#0891B2")
 
-    private fun makeQr(text: String, size: Int): Bitmap {
-        val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
-            mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
-        val px = IntArray(size * size) { if (m[it % size, it / size]) Color.parseColor("#0F172A") else Color.WHITE }
-        return Bitmap.createBitmap(px, size, size, Bitmap.Config.ARGB_8888)
-    }
 }

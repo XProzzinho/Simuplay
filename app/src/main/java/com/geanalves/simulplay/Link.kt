@@ -59,7 +59,7 @@ class Link(private val ctx: Context, @Volatile var myName: String, private val l
     /** troca o nome e avisa o celular */
     fun rename(n: String) {
         myName = n
-        send(JSONObject().put("t", "hello").put("name", n).put("central", false))
+        send(JSONObject().put("t", "hello").put("name", n))
     }
 
     fun stop() {
@@ -85,7 +85,7 @@ class Link(private val ctx: Context, @Volatile var myName: String, private val l
                 out = s.getOutputStream()
                 synchronized(samples) { samples.clear() }
                 synced = false
-                send(JSONObject().put("t", "hello").put("name", myName).put("central", false))
+                send(JSONObject().put("t", "hello").put("name", myName))
                 main.post { listener.onConnected(name, host) }
                 val pinger = thread(name = "ping", isDaemon = true) { pingLoop(s) }
                 val r = BufferedReader(InputStreamReader(s.getInputStream()))

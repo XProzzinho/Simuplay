@@ -64,31 +64,11 @@ class MainActivity : Activity(), Link.Listener {
     private class Fader(val web: YtWebView?, val exo: ExoPlayer?, val since: Long)
     private var fader: Fader? = null
 
-    /** a TV é a central da festa (sempre ligada, com ou sem o celular) */
-    private var solo: TvParty? = null
-    /** quem está comandando o que toca agora: a festa da TV (true) ou o celular (false) */
-    private var soloDrives = true
-    /** relógio: o da própria TV quando é a festa dela, ou o do celular quando ele manda algo */
-    private fun clockNow(): Long = if (solo != null && soloDrives) SystemClock.elapsedRealtime() else link.phoneNow()
-    private val clockReady: Boolean get() = (solo != null && soloDrives) || link.synced
-    /** avisos do player (duração, acabou, erro): pra festa da TV ou pro celular */
-    private fun report(j: JSONObject) {
-        val s = solo
-        if (s != null && soloDrives) { s.onReport(j); return }
-        link.send(j)
-        if (s != null && j.optString("t") == "ended") s.phoneEnded()
-    }
-
-    private fun startSolo() {
-        if (solo != null) return
-        solo = TvParty(this, myName,
-            play = { j -> if (j.optString("t") == "load") soloDrives = true; handle(j, fromTv = true) },
-            panel = { j -> if (::party.isInitialized) party.update(j) },
-            lockTv = { on -> setLocked(on, true) },
-            changed = { solo?.let { if (host != null) link.send(it.info()) } },
-            askPhone = { j -> if (host != null) { link.send(j); true } else false },
-        ).also { it.locked = { locked }; it.start() }
-    }
+    /** relógio do celular (quem comanda tudo) */
+    private fun clockNow(): Long = link.phoneNow()
+    private val clockReady: Boolean get() = link.synced
+    /** avisos do player (duração, acabou, erro) pro celular */
+    private fun report(j: JSONObject) = link.send(j)
 
     private var fadeMs = 5000L
     private var fadeIn = 1f
@@ -234,14 +214,12 @@ class MainActivity : Activity(), Link.Listener {
         bt = BtManager(this) { link.send(it) }
         bt.start()
         link.start()
-        // a festa fica no celular: a TV só recebe e passa o vídeo (TvParty desligado, era pesado demais)
         ui.post(tick)
         Updater.listener = { refreshUpdate() }
         ui.post(updateCheck)
     }
 
     override fun onDestroy() {
-        solo?.stop(); solo = null
         ui.removeCallbacks(tick)
         ui.removeCallbacks(updateCheck)
         mirror.stop()
@@ -806,8 +784,7 @@ class MainActivity : Activity(), Link.Listener {
             else -> null
         } ?: return super.dispatchKeyEvent(e)
         if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && k.isNotEmpty()) {
-            val so = solo
-            if (so != null) so.onKey(k) else link.send(JSONObject().put("t", "key").put("k", k))
+            link.send(JSONObject().put("t", "key").put("k", k))
             showOsd(when (k) {
                 "toggle" -> if (state?.playing == true) "⏸  Pausar" else "▶  Tocar"
                 "fwd" -> "⏩  +10 s"
@@ -951,8 +928,6 @@ class MainActivity : Activity(), Link.Listener {
     override fun onConnected(phoneName: String, host: String) {
         this.phoneName = phoneName
         this.host = host
-        // conta pro celular que a festa é da TV (QR, senha, ajustes)
-        solo?.let { s -> ui.postDelayed({ if (this.host != null) link.send(s.info()) }, 800) }
         statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
         updateOverlay()
         ui.postDelayed({ bt.pushState() }, 600)
@@ -969,24 +944,17 @@ class MainActivity : Activity(), Link.Listener {
         setMirror(false, 0, 0, 300)
         caixinha.hide()
         host = null
-        // o que o celular mandou para; a festa da TV continua (ou volta a comandar)
-        if (!soloDrives || solo == null) {
-            endFade()
-            stopMedia()
-            solo?.phoneReleased(); soloDrives = solo != null
-        }
-        if (solo == null) party.update(JSONObject().put("on", false))
+        // o celular saiu: para o que ele mandou
+        endFade()
+        stopMedia()
+        party.update(JSONObject().put("on", false))
     }
 
-    override fun onMessage(j: JSONObject) = handle(j, fromTv = false)
+    override fun onMessage(j: JSONObject) = handle(j)
 
-    private fun handle(j: JSONObject, fromTv: Boolean) {
+    private fun handle(j: JSONObject) {
         when (j.optString("t")) {
-            "load" -> {
-                // o celular mandou algo direto: ele comanda até terminar, depois a festa da TV volta
-                if (!fromTv) { soloDrives = false; solo?.phoneTookOver() }
-                onLoad(j)
-            }
+            "load" -> onLoad(j)
             "state" -> {
                 val s = State(j.optInt("id"), j.optBoolean("playing"), j.optLong("pos"), j.optLong("at"))
                 if (s.id == currentId) {
@@ -995,12 +963,9 @@ class MainActivity : Activity(), Link.Listener {
                 }
             }
             "stop" -> {
-                if (!soloDrives || solo == null) {
-                    endFade()
-                    stopMedia()
-                    statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
-                    solo?.phoneReleased(); soloDrives = solo != null
-                }
+                endFade()
+                stopMedia()
+                statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
             }
             "adj" -> adjMs = j.optInt("ms")
             "vol" -> {
@@ -1035,9 +1000,7 @@ class MainActivity : Activity(), Link.Listener {
                 if (q == 2) b.setMaxVideoSize(854, 480)
                 player.trackSelectionParameters = b.build()
             }
-            "party" -> if (solo == null) party.update(j) // a festa da TV manda no painel
-            "tvpartycfg" -> solo?.applyCfg(j)
-            "searchres" -> solo?.onSearchResult(j)
+            "party" -> party.update(j)
             "mirror" -> setMirror(j.optBoolean("on"), j.optInt("w"), j.optInt("h"), j.optInt("delay", 300))
             "audio" -> {
                 val h = host ?: return
