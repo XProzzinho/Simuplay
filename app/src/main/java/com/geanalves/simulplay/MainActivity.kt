@@ -504,7 +504,8 @@ class MainActivity : Activity(), Link.Listener {
         val playingNow = s?.playing == true && clockNow() - adjMs >= (s?.at ?: 0)
         // pausa por cima do vídeo
         val paused = showingVideo && s != null && !s.playing
-        pauseOverlay.visibility = if (paused) View.VISIBLE else View.GONE
+        // sem aviso de "pausado" na tela: o vídeo só fica parado
+        pauseOverlay.visibility = View.GONE
         if (paused) pauseTitle.text = lastTitle
         // só áudio: barrinha de progresso
         val audioOnly = kind == "media" && !hasVideo && s != null
