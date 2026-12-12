@@ -80,6 +80,44 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val swapSub = TextView(ctx)
     private val swapDots = TextView(ctx)
     private var swapPhase = -1
+
+    // ---------------------------------------------------------------- barra de rádio (durante o vídeo)
+    private val radio = FrameLayout(ctx)
+    private val rCover = FrameLayout(ctx)
+    private val rEq = EqView(ctx)
+    private val rBy = TextView(ctx)
+    private val rTitle = TextView(ctx)
+    private val rArtist = TextView(ctx)
+    private val rPosText = TextView(ctx)
+    private val rDurText = TextView(ctx)
+    private val rFill = View(ctx)
+    private val rTrack = FrameLayout(ctx)
+    private val rNext = LinearLayout(ctx)
+    private val rNextCol = LinearLayout(ctx)
+    private val rDivider = View(ctx)
+    private val rQr = ImageView(ctx)
+    private val rQrLabel = TextView(ctx)
+    private var radioOn = false
+    private var rPos = 0L; private var rDur = 0L; private var rAt = 0L; private var rPlaying = false
+    private var rCoverKey = ""; private var rNextKey = ""
+
+    /** equalizador animado (só anima com música tocando) */
+    private inner class EqView(c: android.content.Context) : View(c) {
+        var on = true
+        private val pnt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(cv: android.graphics.Canvas) {
+            val n = 5; val gap = width / (n * 3f); val w = gap * 2
+            pnt.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(),
+                Color.parseColor("#F0ABFC"), Color.parseColor("#22D3EE"), android.graphics.Shader.TileMode.CLAMP)
+            val t = android.os.SystemClock.uptimeMillis() / 140.0
+            for (i in 0 until n) {
+                val h = if (on) (0.3 + 0.7 * kotlin.math.abs(kotlin.math.sin(t * (0.7 + i * 0.23) + i))) else 0.25
+                val x = i * (w + gap)
+                cv.drawRoundRect(x, (height * (1 - h)).toFloat(), x + w, height.toFloat(), w / 2, w / 2, pnt)
+            }
+            if (on && isShown) postInvalidateDelayed(110)
+        }
+    }
     private var idle = false
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
     private var infoShown = true
@@ -179,6 +217,63 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         addView(qrCard, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
             bottomMargin = dp(24); leftMargin = dp(27)
         })
+
+        // barra de rádio: embaixo, de ponta a ponta (capa, nome, tempo, as próximas 3 e o QR)
+        for (v in listOf<View>(rCover, rEq, rBy, rTitle, rArtist, rPosText, rDurText, rFill, rTrack, rNext, rNextCol, rDivider, rQr, rQrLabel))
+            (v.parent as? android.view.ViewGroup)?.removeView(v)
+        radio.removeAllViews(); rTrack.removeAllViews(); rNext.removeAllViews(); rNextCol.removeAllViews(); rCover.removeAllViews()
+        rCoverKey = ""; rNextKey = ""
+        radio.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.TRANSPARENT, Color.argb(215, 8, 6, 20), Color.argb(240, 8, 6, 20)))
+        val rRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(dp(27), dp(34), dp(27), dp(18)) }
+        rCover.background = GradientDrawable().apply { setColor(Color.parseColor("#E11D48")); cornerRadius = dp(12).toFloat() }
+        rCover.clipToOutline = true
+        rCover.elevation = dp(10).toFloat()
+        rRow.addView(rCover, LinearLayout.LayoutParams(dp(86), dp(86)))
+        val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), 0) }
+        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(rEq, LinearLayout.LayoutParams(dp(20), dp(16)))
+        top.addView(text("TOCANDO AGORA", 11f, Color.parseColor("#A5F3FC"), true).apply { letterSpacing = 0.06f; setPadding(dp(8), 0, dp(10), 0) })
+        rBy.textSize = 11f; rBy.setTextColor(Color.parseColor("#CBD5E1")); rBy.maxLines = 1; rBy.ellipsize = TextUtils.TruncateAt.END
+        top.addView(rBy)
+        info.addView(top)
+        rTitle.textSize = 22f; rTitle.typeface = Typeface.DEFAULT_BOLD; rTitle.setTextColor(Color.WHITE)
+        rTitle.maxLines = 1; rTitle.ellipsize = TextUtils.TruncateAt.END; rTitle.setPadding(0, dp(2), 0, 0)
+        info.addView(rTitle)
+        rArtist.textSize = 13f; rArtist.setTextColor(Color.parseColor("#CBD5E1")); rArtist.maxLines = 1; rArtist.ellipsize = TextUtils.TruncateAt.END
+        info.addView(rArtist)
+        val prog = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
+        rPosText.textSize = 11f; rPosText.setTextColor(Color.parseColor("#CBD5E1"))
+        rDurText.textSize = 11f; rDurText.setTextColor(Color.parseColor("#CBD5E1"))
+        prog.addView(rPosText)
+        rTrack.background = GradientDrawable().apply { setColor(Color.argb(55, 255, 255, 255)); cornerRadius = dp(3).toFloat() }
+        rFill.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#22D3EE"), Color.parseColor("#E879F9"))).apply { cornerRadius = dp(3).toFloat() }
+        rTrack.addView(rFill, LayoutParams(0, LayoutParams.MATCH_PARENT))
+        prog.addView(rTrack, LinearLayout.LayoutParams(0, dp(4), 1f).apply { leftMargin = dp(10); rightMargin = dp(10) })
+        prog.addView(rDurText)
+        info.addView(prog)
+        rRow.addView(info, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        rDivider.setBackgroundColor(Color.argb(40, 255, 255, 255))
+        rRow.addView(rDivider, LinearLayout.LayoutParams(dp(1), dp(78)).apply { rightMargin = dp(16) })
+        rNextCol.orientation = LinearLayout.VERTICAL
+        rNextCol.addView(text("A SEGUIR", 11f, Color.parseColor("#A5F3FC"), true).apply { letterSpacing = 0.06f; setPadding(0, 0, 0, dp(6)) })
+        rNext.orientation = LinearLayout.HORIZONTAL
+        rNextCol.addView(rNext)
+        rRow.addView(rNextCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(16) })
+        val qrCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val qrBox = FrameLayout(ctx).apply {
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat() }
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            addView(rQr, FrameLayout.LayoutParams(dp(74), dp(74)))
+        }
+        qrCol.addView(qrBox)
+        rQrLabel.textSize = 10f; rQrLabel.setTextColor(Color.WHITE); rQrLabel.typeface = Typeface.DEFAULT_BOLD; rQrLabel.gravity = Gravity.CENTER
+        rQrLabel.setPadding(0, dp(4), 0, 0)
+        qrCol.addView(rQrLabel)
+        rRow.addView(qrCol)
+        radio.addView(rRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        radio.visibility = if (radioOn) View.VISIBLE else View.GONE
+        addView(radio, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
 
         // tela de espera: "O DJ da festa é você!" com o QR grande no meio
         idleView.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -327,7 +422,84 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         bg.visibility = if (on) View.GONE else View.VISIBLE
         if (!on) bg.invalidate()
         if (on) pill.visibility = View.GONE else last?.let { update(it) }
+        last?.let { fillRadio(it) }
     }
+
+    /** barra de rádio: aparece com vídeo passando e uma música da festa tocando */
+    private fun fillRadio(j: JSONObject) {
+        val now = j.optJSONObject("now")
+        val on = videoOn && !idle && now != null
+        if (on != radioOn) {
+            radioOn = on
+            radio.animate().cancel()
+            if (on) { radio.visibility = View.VISIBLE; radio.alpha = 0f; radio.animate().alpha(1f).setDuration(400).start() }
+            else radio.animate().alpha(0f).setDuration(300).withEndAction { if (!radioOn) radio.visibility = View.GONE }.start()
+            qrCard.visibility = if (on || idle) View.GONE else View.VISIBLE
+            if (on) { side.visibility = View.GONE; pill.visibility = View.GONE }
+            swapPhase = -1
+        }
+        if (now == null) return
+        // "Ana Castela - Boiadeira (Clipe Oficial)" -> nome e cantor
+        val full = now.optString("title").replace(Regex("""\s*[\(\[][^\)\]]*[\)\]]"""), "").trim()
+        val dash = full.indexOf(" - ")
+        rTitle.text = if (dash > 0) full.substring(dash + 3).trim() else full
+        rArtist.text = if (dash > 0) full.substring(0, dash).trim() else ""
+        rArtist.visibility = if (rArtist.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        val by = now.optString("by"); val likes = now.optInt("likes")
+        rBy.text = listOfNotNull(
+            if (by.isNotBlank()) (if (by == "DJ da Festa") "🎧 DJ automático" else "pedido de $by") else null,
+            if (likes > 0) "👍 $likes" else null).joinToString("  ·  ")
+        rPos = now.optLong("pos"); rDur = now.optLong("dur"); rAt = android.os.SystemClock.elapsedRealtime(); rPlaying = now.optBoolean("playing", true)
+        rEq.on = rPlaying; rEq.invalidate()
+        val ck = now.optString("thumb") + now.optString("title") + covers.size
+        if (ck != rCoverKey) { rCoverKey = ck; rCover.removeAllViews(); rCover.addView(cover(now, 86, 12), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) }
+        val items = j.optJSONArray("items")
+        val nk = buildString { for (k in 0 until minOf(3, items?.length() ?: 0)) items!!.optJSONObject(k)?.let { append(it.optString("title")).append('|') }; append(covers.size) }
+        if (nk != rNextKey) {
+            rNextKey = nk
+            rNext.removeAllViews()
+            for (k in 0 until minOf(3, items?.length() ?: 0)) {
+                val it = items!!.getJSONObject(k)
+                val c = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                val cv = cover(it, 44, 8)
+                c.addView(cv, LinearLayout.LayoutParams(dp(78), dp(46)))
+                val t = it.optString("title").replace(Regex("""\s*[\(\[][^\)\]]*[\)\]]"""), "").let { x -> x.substringAfter(" - ", x) }
+                c.addView(text(t, 11f, Color.WHITE, true).apply { maxWidth = dp(78); setPadding(0, dp(4), 0, 0) })
+                c.addView(text("em ${fmt(it.optLong("in"))}", 10f, Color.parseColor("#CBD5E1"), false).apply { tag = "in$k" })
+                rNext.addView(c, LinearLayout.LayoutParams(dp(78), LayoutParams.WRAP_CONTENT).apply { if (k > 0) leftMargin = dp(10) })
+            }
+        } else for (k in 0 until rNext.childCount) {
+            (rNext.findViewWithTag<TextView>("in$k"))?.text = "em ${fmt(items?.optJSONObject(k)?.optLong("in") ?: 0)}"
+        }
+        val hasNext = rNext.childCount > 0
+        rNextCol.visibility = if (hasNext) View.VISIBLE else View.GONE
+        rDivider.visibility = if (hasNext) View.VISIBLE else View.GONE
+        tickRadio()
+    }
+
+    private fun tickRadio() {
+        if (!radioOn) return
+        val pos = (rPos + if (rPlaying) android.os.SystemClock.elapsedRealtime() - rAt else 0L).coerceAtLeast(0)
+        val dur = rDur
+        rPosText.text = fmtClock(if (dur > 0) minOf(pos, dur) else pos)
+        rDurText.text = if (dur > 0) fmtClock(dur) else ""
+        val w = rTrack.width
+        if (w > 0) rFill.layoutParams = (rFill.layoutParams as LayoutParams).apply {
+            width = if (dur > 0) (w * (pos.toFloat() / dur).coerceIn(0f, 1f)).toInt() else 0
+        }
+        rFill.requestLayout()
+    }
+
+    /** QR da barra: troca entre Wi-Fi e música a cada 10 s (só música se o Wi-Fi não estiver configurado) */
+    private fun syncRadioQr() {
+        val wifi = qrWifiBmp
+        val showWifi = wifi != null && (System.currentTimeMillis() / 10_000) % 2 == 0L
+        val bmp = if (showWifi) wifi else qrPartyBmp
+        if (rQr.tag !== bmp) { rQr.tag = bmp; rQr.setImageBitmap(bmp) }
+        rQrLabel.text = if (showWifi) "📶 Wi-Fi" else "🎵 Peça a sua"
+    }
+
+    private fun fmtClock(ms: Long): String { val s = ms / 1000; return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
 
     private fun text(s: String, size: Float, color: Int, bold: Boolean) = TextView(context).apply {
         text = s; textSize = size; setTextColor(color)
@@ -457,6 +629,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             partyStep.text = if (w.isNotEmpty()) "🎵  2. Peça sua música" else "🎵  Peça sua música"
         }
         setIdle(j.optBoolean("idle") && url.isNotBlank())
+        fillRadio(j)
         fillRank(j.optJSONObject("rank"))
     }
 
@@ -561,6 +734,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     }
 
     private fun applyCycle(now: Boolean) {
+        tickRadio()
         // ranking: 15 s a cada 5 minutos (todas as TVs juntas)
         val showRank = hasRank && !idle && (System.currentTimeMillis() / 1000) % 300 in 150 until 165
         if (showRank != (rankCard.visibility == View.VISIBLE)) {
@@ -568,7 +742,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             if (showRank) { rankCard.visibility = View.VISIBLE; rankCard.alpha = 0f; rankCard.animate().alpha(1f).setDuration(400).start() }
             else rankCard.animate().alpha(0f).setDuration(400).withEndAction { rankCard.visibility = View.GONE }.start()
         }
-        if (idle) { side.visibility = View.GONE; return }
+        if (idle || radioOn) { side.visibility = View.GONE; if (radioOn) syncRadioQr(); return }
         val t = android.os.SystemClock.elapsedRealtime()
         // com Wi-Fi: o QR do canto troca entre Wi-Fi e música a cada 10 s (a explicação longa fica escondida)
         val wifiBmp = qrWifiBmp

@@ -334,7 +334,10 @@ class TvParty(
         val ppl = people.entries.sortedByDescending { it.value }.take(3)
         val songs = bestLiked.entries.filter { it.value > 0 }.sortedByDescending { it.value }.take(3)
         JSONObject().put("t", "party").put("on", true).put("url", url() ?: "").put("style", "neon").put("new", news)
-            .put("now", current?.takeIf { !ended && driving }?.let { JSONObject().put("title", it.title).put("by", it.by ?: "") })
+            .put("now", current?.takeIf { !ended && driving }?.let {
+                JSONObject().put("title", it.title).put("by", it.by ?: "").put("thumb", it.thumb).put("likes", it.voters.size)
+                    .put("pos", position()).put("dur", durMs).put("playing", playing)
+            })
             .put("items", items).put("count", queue.size).put("left", t)
             .put("idle", driving && (current == null || ended))
             .put("wifi", wifiQr()).put("wifiName", prefs.getString("wifi_ssid", "") ?: "")
