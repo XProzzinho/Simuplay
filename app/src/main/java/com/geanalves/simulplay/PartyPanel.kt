@@ -146,7 +146,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     fun homeJs(): String {
         val q = if (partyOn) idleQrData else ""
         val w = if (partyOn) idleWifiData else ""
-        return "setQr('$q');setWifi('$w', ${JSONObject.quote(wifiName.text.toString())});"
+        val link = if (partyOn && idleQrData.isNotEmpty()) qrUrl else ""
+        return "setQr('$q');setWifi('$w', ${JSONObject.quote(wifiName.text.toString())});setLink(${JSONObject.quote(link)});"
     }
     private val rCornerStep = TextView(ctx)
     private var cornerStep = -1

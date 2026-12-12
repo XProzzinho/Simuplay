@@ -149,6 +149,9 @@ html,body{width:100%;height:100%;background:linear-gradient(160deg,#4C1D95,#1E1B
 #wifi b{display:block;font-size:22px;margin-top:12px}#wifi small{display:block;font-size:16px;color:#A5F3FC;margin-top:2px}
 #s2>.qr{height:300px}
 .noqr{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;color:#4C1D95;font-size:26px;font-weight:900;line-height:1.2;padding:30px}
+#lnk{position:absolute;left:0;right:0;top:462px;text-align:center;display:none;z-index:30}
+#lnk span{display:inline-block;background:rgba(20,10,45,.92);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:9px 22px;font-size:20px;color:#E9D5FF}
+#lnk b{color:#fff;font-size:24px;letter-spacing:.02em}
 .foot2{position:absolute;left:34px;bottom:22px;font-size:16px;color:rgba(255,255,255,.6)}
 </style></head><body>
 <div id="stage">
@@ -172,6 +175,7 @@ html,body{width:100%;height:100%;background:linear-gradient(160deg,#4C1D95,#1E1B
 
 
 <div id="wifi"><div class="qrw"><img id="wimg" src=""></div><b>📶 1. Entre no Wi-Fi</b><small id="wname"></small></div>
+<div id="lnk"><span>🔗 ou digite no navegador: <b id="lnkTxt"></b></span></div>
 <div class="foot2">📱 O celular precisa estar no mesmo Wi-Fi da TV</div>
 <div class="logo">Beat<span>TV</span></div>
 </div>
@@ -186,6 +190,7 @@ addEventListener('resize',fit);addEventListener('load',fit);fit();setInterval(fi
 var cf=document.getElementById('cf'),cols=['#F0ABFC','#22D3EE','#FDE68A','#4ADE80','#FB7185'];
 for(var i=0;i<40;i++){var d=document.createElement('div');d.className='conf';d.style.left=(330+Math.random()*620)+'px';d.style.top=(90+Math.random()*80)+'px';d.style.background=cols[i%5];d.style.animationDelay=(Math.random()*0.5)+'s';cf.appendChild(d)}
 function setWifi(u,n){var w=document.getElementById("wifi");if(!u){w.style.display="none";return}document.getElementById("wimg").src=u;document.getElementById("wname").textContent=n;w.style.display="block"}
+function setLink(u){var l=document.getElementById("lnk");if(!u){l.style.display="none";return}document.getElementById("lnkTxt").textContent=u.replace(/^https?:\/\//,"");l.style.display="block"}
 function setStatus(t){document.querySelector('.foot2').textContent=t}
 function setQr(u){var big=document.querySelector('#s2>.qr');var n=big.querySelector('.noqr');
  if(!n){n=document.createElement('div');n.className='noqr';n.innerHTML='Abra o BeatPlay no celular e ligue o Modo festa 🎉';big.appendChild(n)}
