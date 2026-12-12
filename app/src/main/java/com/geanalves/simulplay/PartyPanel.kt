@@ -335,26 +335,26 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rCorner.removeAllViews()
         rCorner.orientation = LinearLayout.HORIZONTAL; rCorner.gravity = Gravity.CENTER_VERTICAL
         rCorner.background = GradientDrawable().apply {
-            setColor(Color.argb(205, 15, 12, 30)); cornerRadius = dp(18).toFloat(); setStroke(dp(1), Color.argb(40, 255, 255, 255))
+            setColor(Color.argb(205, 15, 12, 30)); cornerRadius = dp(12).toFloat(); setStroke(dp(1), Color.argb(40, 255, 255, 255))
         }
-        rCorner.setPadding(dp(10), dp(10), dp(16), dp(10))
+        rCorner.setPadding(dp(6), dp(6), dp(10), dp(6))
         rCorner.addView(FrameLayout(ctx).apply {
-            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() }
-            setPadding(dp(5), dp(5), dp(5), dp(5))
-            addView(rCornerQr, FrameLayout.LayoutParams(dp(104), dp(104)))
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(8).toFloat() }
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            addView(rCornerQr, FrameLayout.LayoutParams(dp(64), dp(64)))
         })
         rCorner.addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
-            addView(text("🎵 Peça a sua", 16f, Color.WHITE, true))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0)
+            addView(text("🎵 Peça a sua", 12f, Color.WHITE, true))
             (rCornerStep.parent as? android.view.ViewGroup)?.removeView(rCornerStep)
-            rCornerStep.textSize = 13f; rCornerStep.setTextColor(Color.parseColor("#FDE68A")); rCornerStep.typeface = Typeface.DEFAULT_BOLD
-            rCornerStep.maxLines = 2; rCornerStep.setPadding(0, dp(6), 0, 0)
+            rCornerStep.textSize = 10f; rCornerStep.setTextColor(Color.parseColor("#FDE68A")); rCornerStep.typeface = Typeface.DEFAULT_BOLD
+            rCornerStep.maxLines = 2; rCornerStep.setPadding(0, dp(3), 0, 0)
             cornerStep = -1
             addView(rCornerStep)
-        }, LinearLayout.LayoutParams(dp(140), LayoutParams.WRAP_CONTENT))
+        }, LinearLayout.LayoutParams(dp(104), LayoutParams.WRAP_CONTENT))
         rCorner.visibility = if (cornerOn) View.VISIBLE else View.GONE
         addView(rCorner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
-            leftMargin = dp(18); bottomMargin = dp(18)
+            leftMargin = dp(16); bottomMargin = dp(16)
         })
 
         // aviso de pedido novo (cartão com capa, entra pela direita)
@@ -656,7 +656,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             syncRadioQr()
             rCorner.visibility = View.VISIBLE; rCorner.alpha = 0f
             rCorner.translationY = dp(36).toFloat(); rCorner.scaleX = 0.85f; rCorner.scaleY = 0.85f
-            rCorner.pivotX = 0f; rCorner.pivotY = dp(140).toFloat()
+            rCorner.pivotX = 0f; rCorner.pivotY = dp(80).toFloat()
             rCorner.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay(250).setDuration(500)
                 .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         } else rCorner.animate().alpha(0f).translationY(dp(36).toFloat()).setStartDelay(0).setDuration(300)
