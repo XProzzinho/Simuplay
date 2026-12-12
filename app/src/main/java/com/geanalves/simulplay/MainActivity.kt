@@ -192,7 +192,7 @@ class MainActivity : Activity(), Link.Listener {
         bt = BtManager(this) { link.send(it) }
         bt.start()
         link.start()
-        startSolo() // a TV já começa como central da festa
+        // a festa fica no celular: a TV só recebe e passa o vídeo (TvParty desligado, era pesado demais)
         ui.post(tick)
         Updater.listener = { refreshUpdate() }
         ui.post(updateCheck)
