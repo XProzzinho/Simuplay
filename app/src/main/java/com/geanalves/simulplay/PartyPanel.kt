@@ -72,6 +72,14 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val wifiName = TextView(ctx)
     private val partyStep = TextView(ctx)
     private var wifiKey = ""
+    // QR do canto durante o vídeo: troca sozinho entre Wi-Fi e música a cada 10 s
+    private var qrPartyBmp: Bitmap? = null
+    private var qrWifiBmp: Bitmap? = null
+    private val swapInfo = LinearLayout(ctx)
+    private val swapTitle = TextView(ctx)
+    private val swapSub = TextView(ctx)
+    private val swapDots = TextView(ctx)
+    private var swapPhase = -1
     private var idle = false
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
     private var infoShown = true
@@ -149,6 +157,18 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         qrCard.background = round(th.panel, 16, if (style == "neon") th.bannerStroke else th.stroke)
         qrCard.setPadding(dp(8), dp(8), dp(8), dp(8))
         qrCard.addView(qr, LinearLayout.LayoutParams(dp(60), dp(60)))
+        // com Wi-Fi configurado: legenda curta que acompanha o QR que está aparecendo
+        for (v in listOf<View>(swapInfo, swapTitle, swapSub, swapDots)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        swapInfo.removeAllViews()
+        swapInfo.orientation = LinearLayout.VERTICAL
+        swapInfo.setPadding(dp(10), 0, dp(8), 0)
+        swapTitle.textSize = 14f; swapTitle.typeface = Typeface.DEFAULT_BOLD; swapTitle.setTextColor(Color.WHITE)
+        swapSub.textSize = 11f; swapSub.setTextColor(Color.parseColor("#CBD5E1")); swapSub.maxLines = 1
+        swapDots.textSize = 10f; swapDots.setTextColor(Color.parseColor("#22D3EE"))
+        swapInfo.addView(swapTitle); swapInfo.addView(swapSub); swapInfo.addView(swapDots)
+        swapInfo.visibility = View.GONE
+        qrCard.addView(swapInfo)
+        swapPhase = -1
         val qc = qrInfo.apply { removeAllViews(); orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(8), 0) }
         qc.addView(text(th.qrTitle, 15f, if (style == "neon") th.bannerStroke else blue, true))
         qc.addView(text("1. Aponte a câmera do celular aqui", 11f, ink, false))
@@ -420,14 +440,18 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         val url = j.optString("url")
         if (url != qrUrl && url.isNotBlank()) {
             qrUrl = url
-            try { qr.setImageBitmap(makeQr(url, 256)) } catch (_: Exception) {}
-            try { qrBig.setImageBitmap(makeQr(url, 512)) } catch (_: Exception) {}
+            try { qrPartyBmp = fancyQr(url, 300, MUSIC_A, MUSIC_B, "🎵"); qr.setImageBitmap(qrPartyBmp); swapPhase = -1 } catch (_: Exception) {}
+            try { qrBig.setImageBitmap(fancyQr(url, 600, MUSIC_A, MUSIC_B, "🎵")) } catch (_: Exception) {}
         }
         // Wi-Fi da festa: QR que conecta o celular direto na rede
         val w = j.optString("wifi")
         if (w != wifiKey) {
             wifiKey = w
-            if (w.isNotEmpty()) try { qrWifi.setImageBitmap(makeQr(w, 512)) } catch (_: Exception) {}
+            if (w.isNotEmpty()) try {
+                qrWifi.setImageBitmap(fancyQr(w, 600, WIFI_A, WIFI_B, "📶"))
+                qrWifiBmp = fancyQr(w, 300, WIFI_A, WIFI_B, "📶")
+            } catch (_: Exception) {} else qrWifiBmp = null
+            swapPhase = -1
             wifiName.text = j.optString("wifiName")
             wifiCol.visibility = if (w.isNotEmpty()) View.VISIBLE else View.GONE
             partyStep.text = if (w.isNotEmpty()) "🎵  2. Peça sua música" else "🎵  Peça sua música"
@@ -546,13 +570,38 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         }
         if (idle) { side.visibility = View.GONE; return }
         val t = android.os.SystemClock.elapsedRealtime()
-        // explicação do QR code: aparece 20 s a cada 2 minutos (o QR fica sempre)
-        val info = (System.currentTimeMillis() / 1000) % 120 < 20
-        if (info != infoShown || now) {
-            infoShown = info
-            qrInfo.animate().cancel()
-            if (info) { qrInfo.visibility = View.VISIBLE; qrInfo.alpha = 0f; qrInfo.animate().alpha(1f).setDuration(400).start() }
-            else qrInfo.animate().alpha(0f).setDuration(400).withEndAction { qrInfo.visibility = View.GONE }.start()
+        // com Wi-Fi: o QR do canto troca entre Wi-Fi e música a cada 10 s (a explicação longa fica escondida)
+        val wifiBmp = qrWifiBmp
+        if (wifiBmp != null && qrPartyBmp != null) {
+            val phase = ((System.currentTimeMillis() / 10_000) % 2).toInt()
+            if (phase != swapPhase) {
+                swapPhase = phase
+                qrInfo.visibility = View.GONE; infoShown = false
+                swapInfo.visibility = View.VISIBLE
+                val wifi = phase == 0
+                qr.animate().cancel(); qr.alpha = 0f
+                qr.setImageBitmap(if (wifi) wifiBmp else qrPartyBmp)
+                qr.animate().alpha(1f).setDuration(350).start()
+                swapTitle.text = if (wifi) "📶  1. Entre no Wi-Fi" else "🎵  2. Peça sua música"
+                swapSub.text = if (wifi) wifiName.text else "Escolha e já começa na TV"
+                swapDots.text = if (wifi) "●  ○" else "○  ●"
+                swapDots.setTextColor(Color.parseColor(if (wifi) "#22D3EE" else "#F0ABFC"))
+                qrCard.background = round(th.panel, 16, Color.parseColor(if (wifi) "#22D3EE" else "#F0ABFC"))
+            }
+        } else {
+            if (swapInfo.visibility == View.VISIBLE) {
+                swapInfo.visibility = View.GONE; swapPhase = -1
+                qrPartyBmp?.let { qr.setImageBitmap(it) }
+                qrCard.background = round(th.panel, 16, if (style == "neon") th.bannerStroke else th.stroke)
+            }
+            // explicação do QR code: aparece 20 s a cada 2 minutos (o QR fica sempre)
+            val info = (System.currentTimeMillis() / 1000) % 120 < 20
+            if (info != infoShown || now) {
+                infoShown = info
+                qrInfo.animate().cancel()
+                if (info) { qrInfo.visibility = View.VISIBLE; qrInfo.alpha = 0f; qrInfo.animate().alpha(1f).setDuration(400).start() }
+                else qrInfo.animate().alpha(0f).setDuration(400).withEndAction { qrInfo.visibility = View.GONE }.start()
+            }
         }
         // mesmo relógio do dia em todas as TVs: aparecem e somem juntas
         val show = t < forceUntil || (System.currentTimeMillis() / 1000) % 60 < 30
@@ -573,6 +622,55 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     override fun onAttachedToWindow() { super.onAttachedToWindow(); post(cycle) }
 
     override fun onDetachedFromWindow() { removeCallbacks(cycle); super.onDetachedFromWindow() }
+
+    /**
+     * QR personalizado: bolinhas arredondadas com as cores da festa, "olhos" arredondados
+     * e um ícone no meio (o QR aguenta porque usa a correção de erro mais forte).
+     */
+    private fun fancyQr(text: String, size: Int, c1: Int, c2: Int, icon: String): Bitmap {
+        val margin = 2
+        val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, 0, 0,
+            mapOf(com.google.zxing.EncodeHintType.MARGIN to margin,
+                com.google.zxing.EncodeHintType.ERROR_CORRECTION to com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.H))
+        val n = m.width
+        val n0 = n - 2 * margin
+        val cell = size.toFloat() / n
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(Color.WHITE)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            shader = android.graphics.LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), c1, c2, android.graphics.Shader.TileMode.CLAMP)
+        }
+        // os 3 "olhos" dos cantos ficam quadrados (é o que o leitor do celular procura primeiro)
+        val eyes = listOf(margin to margin, n - margin - 7 to margin, margin to n - margin - 7)
+        fun inEye(x: Int, y: Int) = eyes.any { (ex, ey) -> x in ex until ex + 7 && y in ey until ey + 7 }
+        val mid = n / 2; val hole = (n0 * 0.10).toInt() // espaço do ícone no meio
+        val rr = cell * 0.3f
+        for (y in 0 until n) for (x in 0 until n) {
+            if (!m[x, y] || inEye(x, y)) continue
+            if (kotlin.math.abs(x - mid) <= hole && kotlin.math.abs(y - mid) <= hole) continue
+            c.drawRoundRect(android.graphics.RectF(x * cell, y * cell, (x + 1) * cell, (y + 1) * cell), rr, rr, p)
+        }
+        val white = android.graphics.Paint().apply { color = Color.WHITE }
+        for ((ex, ey) in eyes) {
+            c.drawRect(ex * cell, ey * cell, (ex + 7) * cell, (ey + 7) * cell, p)
+            c.drawRect((ex + 1) * cell, (ey + 1) * cell, (ex + 6) * cell, (ey + 6) * cell, white)
+            c.drawRect((ex + 2) * cell, (ey + 2) * cell, (ex + 5) * cell, (ey + 5) * cell, p)
+        }
+        // ícone no meio
+        val r = (hole + 0.5f) * cell
+        val bg = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        c.drawRoundRect(android.graphics.RectF(size / 2f - r, size / 2f - r, size / 2f + r, size / 2f + r), r * 0.4f, r * 0.4f, bg)
+        val tp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = r * 1.15f; textAlign = android.graphics.Paint.Align.CENTER }
+        val fm = tp.fontMetrics
+        c.drawText(icon, size / 2f, size / 2f - (fm.ascent + fm.descent) / 2f, tp)
+        return bmp
+    }
+
+    private val MUSIC_A = Color.parseColor("#7C3AED")
+    private val MUSIC_B = Color.parseColor("#DB2777")
+    private val WIFI_A = Color.parseColor("#0369A1")
+    private val WIFI_B = Color.parseColor("#0891B2")
 
     private fun makeQr(text: String, size: Int): Bitmap {
         val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
