@@ -9,10 +9,21 @@
      o YouTube escolhe a qualidade pelo tamanho do player, então ele nunca passa de 480p */
   #caixa { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   #caixa iframe, #p { width: 100%; height: 100%; display: block; }
+  /* capa do BeatTV por cima do vídeo quando pausa (esconde as letras grandes do YouTube) */
+  #capa { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity .25s; pointer-events: none;
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2vh; z-index: 5;
+    font-family: 'Roboto', 'Segoe UI', sans-serif; color: #fff; }
+  #capa.on { opacity: 1; }
+  #capa .ic { width: 14vh; height: 14vh; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 35% 30%, #c084fc, #7c3aed 60%, #3b0f78); box-shadow: 0 0 6vh #a855f799; font-size: 6vh; }
+  #capa .tx { font-size: 4.4vh; font-weight: 700; letter-spacing: .3vh; opacity: .92; }
+  #capa .sb { font-size: 2.4vh; opacity: .55; }
+  #capa.vazia .ic, #capa.vazia .tx, #capa.vazia .sb { display: none; }
 </style>
 </head>
 <body>
 <div id="caixa"><div id="p"></div></div>
+<div id="capa" class="vazia"><div class="ic">❚❚</div><div class="tx">Pausado</div><div class="sb">BeatTV</div></div>
 <script>
   var player = null, apiReady = false, pendingId = null;
 
@@ -81,6 +92,7 @@
 
   function load(id) {
     if (!apiReady) { pendingId = id; return; }
+    jaTocou = false; capa(-1);
     if (player && player.cueVideoById) { priming = false; player.cueVideoById({ videoId: id, suggestedQuality: NIVEIS[nivel].q }); setTimeout(function () { tamanho(); prime(); }, 300); return; }
     player = new YT.Player('p', {
       width: '100%', height: '100%', videoId: id,
@@ -99,6 +111,7 @@
         },
         onStateChange: function (e) {
           vigiaTravada(e.data);
+          capa(e.data);
           if (e.data === 1 || e.data === 5) noCaptions();
           if (priming && e.data === 1) { finishPrime(); return; }
           // o YouTube às vezes volta o volume salvo quando começa a tocar: põe o nosso de novo
@@ -111,6 +124,16 @@
   }
 
   // tela limpa: sem legenda do YouTube
+  // tocando ou carregando: mostra o vídeo · pausado: capa do BeatTV · parado/preparando: tela preta
+  var jaTocou = false;
+  function capa(estado) {
+    var c = document.getElementById('capa');
+    if (estado === 1 && !priming) jaTocou = true;
+    if ((estado === 1 && !priming) || (estado === 3 && jaTocou)) { c.classList.remove('on'); return; }
+    var pausado = estado === 2 && jaTocou && !priming;
+    c.classList.toggle('vazia', !pausado);
+    c.classList.add('on');
+  }
   function noCaptions() {
     try { player.unloadModule('captions'); } catch (e) {}
     try { player.unloadModule('cc'); } catch (e) {}
