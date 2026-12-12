@@ -137,6 +137,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     // tela de espera animada (ensina a pedir música): página leve, só existe enquanto nada toca
     private var idleWeb: android.webkit.WebView? = null
     private var idleQrData = ""
+    private var idleWifiData = ""
     private val rCornerStep = TextView(ctx)
     private var cornerStep = -1
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
@@ -533,6 +534,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     private fun pushIdleQr() {
         if (idleQrData.isNotEmpty()) idleWeb?.evaluateJavascript("setQr('$idleQrData')", null)
+        idleWeb?.evaluateJavascript("setWifi('$idleWifiData', ${JSONObject.quote(wifiName.text.toString())})", null)
     }
 
     private fun dropIdleWeb() {
@@ -669,9 +671,9 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         if (rQr.tag !== bmp) { rQr.tag = bmp; rQr.setImageBitmap(bmp) }
         if (rCornerQr.tag !== bmp) { rCornerQr.tag = bmp; rCornerQr.setImageBitmap(bmp) }
         // cartãozinho do canto: o passo a passo vai trocando (3 s cada)
-        val st = ((System.currentTimeMillis() / 3_000) % 3).toInt()
+        val st = if (showWifi) 9 else ((System.currentTimeMillis() / 3_000) % 3).toInt()
         if (st != cornerStep) {
-            val txt = CORNER_STEPS[st]
+            val txt = if (showWifi) "📶 Primeiro entre\nno Wi-Fi: ${wifiName.text}" else CORNER_STEPS[st]
             val first = cornerStep < 0
             cornerStep = st
             if (first || !cornerOn) rCornerStep.text = txt
@@ -847,11 +849,17 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         if (w != wifiKey) {
             wifiKey = w
             if (w.isNotEmpty()) try {
-                qrWifi.setImageBitmap(fancyQr(w, 600, WIFI_A, WIFI_B, "📶"))
+                val wb = fancyQr(w, 600, WIFI_A, WIFI_B, "📶")
+                qrWifi.setImageBitmap(wb)
+                val out = java.io.ByteArrayOutputStream()
+                wb.compress(Bitmap.CompressFormat.PNG, 100, out)
+                idleWifiData = "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
                 qrWifiBmp = fancyQr(w, 300, WIFI_A, WIFI_B, "📶")
             } catch (_: Exception) {} else qrWifiBmp = null
             swapPhase = -1
+            if (w.isEmpty()) idleWifiData = ""
             wifiName.text = j.optString("wifiName")
+            pushIdleQr()
             wifiCol.visibility = if (w.isNotEmpty()) View.VISIBLE else View.GONE
             partyStep.text = if (w.isNotEmpty()) "🎵  2. Peça sua música" else "🎵  Peça sua música"
         }
