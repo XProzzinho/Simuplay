@@ -97,7 +97,12 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private val rDivider = View(ctx)
     private val rQr = ImageView(ctx)
     private val rQrLabel = TextView(ctx)
-    private var radioOn = false
+    private var radioOn = false      // tem música da festa tocando com vídeo
+    private var radioShown = false   // a barra está na tela (aparece 10 s a cada minuto)
+    private val carCol = LinearLayout(ctx)
+    private val carRows = ArrayList<TextView>()
+    private var carIdx = -1
+    private fun carBase() = (dp(QR_DP + 8) - dp(ROW_DP)) / 2f - dp(ROW_DP)
     private var rPos = 0L; private var rDur = 0L; private var rAt = 0L; private var rPlaying = false
     private var rCoverKey = ""; private var rNextKey = ""
 
@@ -219,29 +224,42 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         })
 
         // barra de rádio: embaixo, de ponta a ponta (capa, nome, tempo, as próximas 3 e o QR)
-        for (v in listOf<View>(rCover, rEq, rBy, rTitle, rArtist, rPosText, rDurText, rFill, rTrack, rNext, rNextCol, rDivider, rQr, rQrLabel))
+        for (v in listOf<View>(rCover, rEq, rBy, rTitle, rArtist, rPosText, rDurText, rFill, rTrack, rNext, rNextCol, rDivider, rQr, rQrLabel, carCol))
             (v.parent as? android.view.ViewGroup)?.removeView(v)
         radio.removeAllViews(); rTrack.removeAllViews(); rNext.removeAllViews(); rNextCol.removeAllViews(); rCover.removeAllViews()
         rCoverKey = ""; rNextKey = ""
         radio.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(Color.TRANSPARENT, Color.argb(215, 8, 6, 20), Color.argb(240, 8, 6, 20)))
         val rRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(dp(27), dp(34), dp(27), dp(18)) }
-        // esquerda: o QR (no lugar da capa) e as frases passando embaixo dele
-        val qrCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        // esquerda: QR menor e, do lado, as frases num carrossel que sobe (uma por vez)
+        rRow.gravity = Gravity.CENTER_VERTICAL
+        val qrCol = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val qrBox = FrameLayout(ctx).apply {
-            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(12).toFloat() }
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(10).toFloat() }
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             elevation = dp(10).toFloat()
-            addView(rQr, FrameLayout.LayoutParams(dp(104), dp(104)))
+            addView(rQr, FrameLayout.LayoutParams(dp(QR_DP), dp(QR_DP)))
         }
         qrCol.addView(qrBox)
-        rQrLabel.textSize = 12f; rQrLabel.setTextColor(Color.parseColor("#FDE68A")); rQrLabel.typeface = Typeface.DEFAULT_BOLD
-        rQrLabel.gravity = Gravity.CENTER; rQrLabel.maxLines = 2; rQrLabel.letterSpacing = 0.03f
-        rQrLabel.setShadowLayer(dp(4).toFloat(), 0f, 0f, Color.BLACK)
-        rQrLabel.setPadding(0, dp(6), 0, 0)
-        qrCol.addView(rQrLabel, LinearLayout.LayoutParams(dp(190), LayoutParams.WRAP_CONTENT))
+        val carBox = FrameLayout(ctx).apply { clipChildren = true; clipToPadding = true }
+        carCol.orientation = LinearLayout.VERTICAL; carCol.removeAllViews(); carRows.clear()
+        repeat(4) {
+            val tv = TextView(ctx).apply {
+                typeface = Typeface.DEFAULT_BOLD; letterSpacing = 0.03f; maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
+                setShadowLayer(dp(4).toFloat(), 0f, 0f, Color.BLACK)
+            }
+            carRows += tv
+            carCol.addView(tv, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(ROW_DP)))
+        }
+        carBox.addView(carCol, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(ROW_DP * 4)))
+        carCol.translationY = carBase()
+        carIdx = -1
+        qrCol.addView(carBox, LinearLayout.LayoutParams(dp(200), dp(QR_DP + 8)).apply { leftMargin = dp(12) })
         rRow.addView(qrCol)
-        val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(16), dp(20)) }
+        rRow.addView(View(ctx).apply { setBackgroundColor(Color.argb(40, 255, 255, 255)) },
+            LinearLayout.LayoutParams(dp(1), dp(QR_DP)).apply { leftMargin = dp(8); rightMargin = dp(10) })
+        val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(6), 0, dp(16), 0) }
         val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         top.addView(rEq, LinearLayout.LayoutParams(dp(20), dp(16)))
         top.addView(text("TOCANDO AGORA", 11f, Color.parseColor("#A5F3FC"), true).apply { letterSpacing = 0.06f; setPadding(dp(8), 0, dp(10), 0) })
@@ -272,7 +290,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rNextCol.addView(rNext)
         rRow.addView(rNextCol, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
         radio.addView(rRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
-        radio.visibility = if (radioOn) View.VISIBLE else View.GONE
+        radio.visibility = if (radioShown) View.VISIBLE else View.GONE
         addView(radio, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
 
         // tela de espera: "O DJ da festa é você!" com o QR grande no meio
@@ -431,9 +449,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         val on = videoOn && !idle && now != null
         if (on != radioOn) {
             radioOn = on
-            radio.animate().cancel()
-            if (on) { radio.visibility = View.VISIBLE; radio.alpha = 0f; radio.animate().alpha(1f).setDuration(400).start() }
-            else radio.animate().alpha(0f).setDuration(300).withEndAction { if (!radioOn) radio.visibility = View.GONE }.start()
+            applyRadioShow()
             qrCard.visibility = if (on || idle) View.GONE else View.VISIBLE
             if (on) { side.visibility = View.GONE; pill.visibility = View.GONE }
             swapPhase = -1
@@ -490,24 +506,56 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rFill.requestLayout()
     }
 
-    /** QR da barra: troca entre Wi-Fi e música a cada 10 s (só música se o Wi-Fi não estiver configurado);
-     *  embaixo dele vão passando as frases, uma a cada 6 s */
+    /** a barra fica escondida e aparece 10 s a cada minuto (no mesmo segundo em todas as TVs) */
+    private fun applyRadioShow() {
+        val show = radioOn && (System.currentTimeMillis() / 1000) % 60 >= 50
+        if (show == radioShown) return
+        radioShown = show
+        radio.animate().cancel()
+        if (show) {
+            tickRadio(); syncRadioQr()
+            radio.visibility = View.VISIBLE; radio.alpha = 0f; radio.translationY = dp(30).toFloat()
+            radio.animate().alpha(1f).translationY(0f).setDuration(450).start()
+        } else radio.animate().alpha(0f).translationY(dp(30).toFloat()).setDuration(400)
+            .withEndAction { if (!radioShown) radio.visibility = View.GONE }.start()
+    }
+
+    /** QR da barra (música; o Wi-Fi entra a cada 10 s se estiver configurado) e o carrossel das frases */
     private fun syncRadioQr() {
         val wifi = qrWifiBmp
         val showWifi = wifi != null && (System.currentTimeMillis() / 10_000) % 2 == 0L
         val bmp = if (showWifi) wifi else qrPartyBmp
         if (rQr.tag !== bmp) { rQr.tag = bmp; rQr.setImageBitmap(bmp) }
-        val txt = if (showWifi) "📶 ENTRE NO WI-FI DA FESTA" else PHRASES[((System.currentTimeMillis() / 6_000) % PHRASES.size).toInt()]
-        if (rQrLabel.text.toString() != txt) {
-            rQrLabel.animate().cancel()
-            if (rQrLabel.text.isNullOrEmpty()) rQrLabel.text = txt
-            else rQrLabel.animate().alpha(0f).setDuration(250).withEndAction {
-                rQrLabel.text = txt; rQrLabel.animate().alpha(1f).setDuration(250).start()
-            }.start()
+        // carrossel: troca de frase a cada 3 s; a de cima sobe e a de baixo vira a principal
+        val idx = ((System.currentTimeMillis() / 3_000) % PHRASES.size).toInt()
+        if (idx == carIdx || carRows.size < 4) return
+        val first = carIdx < 0 || !radioShown
+        carIdx = idx
+        if (first) { fillCar(idx); carCol.translationY = carBase(); return }
+        carCol.animate().cancel()
+        // destaca a que está subindo pro meio enquanto anda
+        styleRow(carRows[2], true)
+        carCol.animate().translationY(carBase() - dp(ROW_DP)).setDuration(550)
+            .setInterpolator(android.view.animation.DecelerateInterpolator())
+            .withEndAction { fillCar(idx); carCol.translationY = carBase() }.start()
+    }
+
+    private fun fillCar(idx: Int) {
+        val n = PHRASES.size
+        for (k in 0 until 4) {
+            carRows[k].text = PHRASES[((idx - 1 + k) % n + n) % n]
+            styleRow(carRows[k], k == 1)
         }
     }
 
+    private fun styleRow(tv: TextView, main: Boolean) {
+        tv.textSize = if (main) 13f else 10f
+        tv.setTextColor(if (main) Color.parseColor("#FDE68A") else Color.argb(110, 253, 230, 138))
+    }
+
     private companion object Frases {
+        const val QR_DP = 68
+        const val ROW_DP = 34
         /** frases que passam embaixo do QR (uma de cada vez) */
         val PHRASES = listOf(
             "NÃO GOSTOU DA MÚSICA? A CULPA É SUA.",
@@ -762,7 +810,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             if (showRank) { rankCard.visibility = View.VISIBLE; rankCard.alpha = 0f; rankCard.animate().alpha(1f).setDuration(400).start() }
             else rankCard.animate().alpha(0f).setDuration(400).withEndAction { rankCard.visibility = View.GONE }.start()
         }
-        if (idle || radioOn) { side.visibility = View.GONE; if (radioOn) syncRadioQr(); return }
+        applyRadioShow()
+        if (idle || radioOn) { side.visibility = View.GONE; if (radioShown) syncRadioQr(); return }
         val t = android.os.SystemClock.elapsedRealtime()
         // com Wi-Fi: o QR do canto troca entre Wi-Fi e música a cada 10 s (a explicação longa fica escondida)
         val wifiBmp = qrWifiBmp
