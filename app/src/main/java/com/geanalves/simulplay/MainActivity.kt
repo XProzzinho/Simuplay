@@ -92,7 +92,8 @@ class MainActivity : Activity(), Link.Listener {
 
     private var fadeMs = 5000L
     private var fadeIn = 1f
-    private var fadeStartAt = 0L   // quando a nova começou a tocar de verdade (0 = ainda carregando)
+    private var fadeStartAt = 0L
+    private var lastNewSent = 0L   // quando a nova começou a tocar de verdade (0 = ainda carregando)
     private var lastNewVol = -1
     private var lastOldVol = -1
 
@@ -617,17 +618,19 @@ class MainActivity : Activity(), Link.Listener {
         }
         if (newPlaying && fadeStartAt == 0L) fadeStartAt = now
         val t = if (fadeStartAt > 0) ((now - fadeStartAt).toFloat() / fadeMs).coerceIn(0f, 1f) else 0f
-        fadeIn = t
+        fadeIn = t * t
         val base = if (muted) 0f else volume * duck
+        // curva pro ouvido: a nova começa bem baixinho e vai subindo devagar (sem pular de uma vez)
         val oldV = (base * (1f - t) * 100).toInt()
-        val newV = (base * t * 100).toInt()
+        val newV = (base * t * t * 100).toInt()
         if (oldV != lastOldVol) {
             lastOldVol = oldV
             f.exo?.volume = oldV / 100f
             f.web?.evaluateJavascript("volume($oldV, false)", null)
         }
-        if (newV != lastNewVol) {
-            lastNewVol = newV
+        // reenvia de tempo em tempo: o YouTube às vezes volta o volume cheio sozinho quando começa
+        if (newV != lastNewVol || now - lastNewSent > 300) {
+            lastNewVol = newV; lastNewSent = now
             player.volume = newV / 100f
             if (kind == "youtube") web.evaluateJavascript("volume($newV, $muted)", null)
         }
