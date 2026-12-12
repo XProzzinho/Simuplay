@@ -645,7 +645,61 @@ class MainActivity : Activity(), Link.Listener {
     }
 
     /** controle remoto da TV: manda o comando pro celular, que comanda todas as TVs juntas */
+    // ------------------------------------------------------------------ TV travada
+
+    /** TV travada: ninguém mexe pelo controle nem pelo toque (o dono destrava pelo celular ou com o código secreto) */
+    private var locked: Boolean
+        get() = prefs.getBoolean("locked", false)
+        set(v) { prefs.edit().putBoolean("locked", v).apply() }
+    private val unlockCode = listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN,
+        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
+    private var unlockStep = 0
+    private var lockOsdAt = 0L
+
+    private fun setLocked(on: Boolean, tellPhone: Boolean) {
+        if (on == locked) return
+        locked = on
+        unlockStep = 0
+        showOsd(if (on) "🔒  TV travada" else "🔓  TV destravada")
+        if (tellPhone && host != null) link.send(JSONObject().put("t", "lockstate").put("on", on))
+    }
+
+    /** travada: só o código secreto (⬆⬆⬇⬇⬅➡⬅➡) funciona */
+    private fun lockedKey(e: KeyEvent): Boolean {
+        if (e.action != KeyEvent.ACTION_DOWN || e.repeatCount > 0) return true
+        unlockStep = if (e.keyCode == unlockCode[unlockStep]) unlockStep + 1
+            else if (e.keyCode == unlockCode[0]) 1 else 0
+        if (unlockStep == unlockCode.size) { setLocked(false, true); return true }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lockOsdAt > 2500) { lockOsdAt = now; showOsd("🔒  TV travada pelo dono da festa") }
+        return true
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean = if (locked) true else super.dispatchTouchEvent(ev)
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean = if (locked) true else super.dispatchGenericMotionEvent(ev)
+    override fun dispatchTrackballEvent(ev: android.view.MotionEvent): Boolean = if (locked) true else super.dispatchTrackballEvent(ev)
+
+    /** apertaram o botão de início: travada, o app volta sozinho pra tela */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (locked) ui.postDelayed({ bringBack() }, 700)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (locked && !isFinishing) ui.postDelayed({ bringBack() }, 1200)
+    }
+
+    private fun bringBack() {
+        if (!locked) return
+        try {
+            startActivity(android.content.Intent(this, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        } catch (_: Exception) {}
+    }
+
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        if (locked) return lockedKey(e)
         if (host == null || (kind == "" ) || updateBar.visibility == View.VISIBLE && updateBtn.hasFocus()) return super.dispatchKeyEvent(e)
         val k = when (e.keyCode) {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
@@ -828,7 +882,9 @@ class MainActivity : Activity(), Link.Listener {
             "bt" -> bt.handle(j)
             // apito de calibração pelo microfone do celular (já conta o ajuste atual dessa TV)
             "beep" -> Beeper.beepAt(j.optLong("at") - link.offset + adjMs, j.optDouble("freq", 2000.0), j.optInt("ms", 120))
+            "lock" -> setLocked(j.optBoolean("on"), false)
             "cfg" -> {
+                if (j.has("lock")) setLocked(j.optBoolean("lock"), false)
                 autoSync = j.optBoolean("sync", true)
                 if (j.has("boot")) prefs.edit().putBoolean("boot_start", j.optBoolean("boot", true)).apply()
                 val q = j.optInt("quality", 0)
