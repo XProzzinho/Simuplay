@@ -66,14 +66,14 @@ body{width:1280px;height:720px;overflow:hidden;font-family:Roboto,Arial,sans-ser
 #s1 .phone{left:1010px;top:150px;transform:rotate(4deg)}
 
 /* ======== 2 celular escaneando ======== */
-#s2{background:linear-gradient(160deg,#4C1D95,#1E1B4B)}
+#s2{background:transparent}
 #s2 h1{position:absolute;top:50px;width:100%;text-align:center;font-size:44px;font-weight:900}
 #s2>.qr{position:absolute;left:490px;top:140px;width:300px}
 #s2 .beam{position:absolute;left:490px;top:140px;width:300px;height:300px;border-radius:22px;border:4px solid #22D3EE;box-shadow:0 0 40px #22D3EE;opacity:0;animation:beam 9s infinite}
 @keyframes beam{0%,8%{opacity:0}12%,26%{opacity:1}30%,100%{opacity:0}}
-#s2 .phone{left:900px;top:360px;animation:fly 9s infinite;transform-origin:center}
+#s2 .phone{left:900px;top:320px;animation:fly 9s infinite;transform-origin:center}
 @keyframes fly{0%{transform:translate(160px,260px) rotate(15deg)}10%,28%{transform:translate(-90px,-110px) rotate(-6deg)}34%,90%{transform:translate(40px,-100px) rotate(4deg)}100%{transform:translate(160px,260px) rotate(15deg)}}
-#s2 .say{position:absolute;bottom:90px;width:100%;text-align:center;font-size:34px;font-weight:800}
+#s2 .say{position:absolute;bottom:96px;width:100%;text-align:center;font-size:34px;font-weight:800}
 #s2 .say div{position:absolute;width:100%;opacity:0;animation:9s infinite}
 #s2 .say .x1{animation-name:ps1}#s2 .say .x2{animation-name:ps2}#s2 .say .x3{animation-name:ps3}
 #s2 .say i{font-style:normal;color:#FDE68A}
@@ -141,7 +141,7 @@ body{width:1280px;height:720px;overflow:hidden;font-family:Roboto,Arial,sans-ser
 #s5 .side .row .n{width:36px;height:36px;font-size:18px}
 #s5 .side .row b{font-size:17px}
 
-html,body{width:100%;height:100%;background:#1E1B4B}
+html,body{width:100%;height:100%;background:linear-gradient(160deg,#4C1D95,#1E1B4B);overflow:hidden}
 #stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center}
 #wifi{position:absolute;left:70px;top:350px;width:260px;text-align:center;display:none}
 #wifi .qrw{background:#fff;border-radius:18px;padding:10px;line-height:0;width:190px;margin:0 auto;box-shadow:0 0 0 4px #22D3EE,0 0 30px rgba(34,211,238,.5)}
@@ -158,7 +158,7 @@ html,body{width:100%;height:100%;background:#1E1B4B}
  <div class="beam"></div>
  <div class="phone"><div class="notch"></div>
   <div class="ps ps1"><div class="cam"><div class="qr mini"><img class="qrsrc" src=""></div><div class="corner"></div><div class="scan"></div></div><div class="capt">Lendo o QR…</div></div>
-  <div class="ps ps2"><div style="font-size:14px;font-weight:900">🎧 DJ da Festa</div>
+  <div class="ps ps2"><div style="font-size:14px;font-weight:900">🔎 Procurar música</div>
    <div class="srch">🔎 <span class="ty">Evidências</span><span class="cur"></span></div>
    <div class="res r1"><div class="cv c1"></div><div><b>Evidências</b>Chitãozinho & Xororó</div></div>
    <div class="res"><div class="cv c2"></div><div><b>Evidências (ao vivo)</b>Chitãozinho</div></div>
@@ -176,8 +176,13 @@ html,body{width:100%;height:100%;background:#1E1B4B}
 <div class="logo">Beat<span>TV</span></div>
 </div>
 <script>
-function fit(){var k=Math.min(innerWidth/1280,innerHeight/720);document.getElementById('stage').style.transform='translate(-50%,-50%) scale('+k+')'}
-addEventListener('resize',fit);fit();
+// cabe na TV: mede a tela de verdade (no começo a TV às vezes ainda não sabe o tamanho)
+// e deixa uma margem de segurança, porque muitas TVs cortam as beiradas da imagem
+var lastW=0,lastH=0;
+function fit(){var W=window.innerWidth||document.documentElement.clientWidth,H=window.innerHeight||document.documentElement.clientHeight;
+ if(!W||!H||(W==lastW&&H==lastH))return;lastW=W;lastH=H;
+ var k=Math.min(W/1280,H/720)*0.9;document.getElementById('stage').style.transform='translate(-50%,-50%) scale('+k+')'}
+addEventListener('resize',fit);addEventListener('load',fit);fit();setInterval(fit,1000);
 var cf=document.getElementById('cf'),cols=['#F0ABFC','#22D3EE','#FDE68A','#4ADE80','#FB7185'];
 for(var i=0;i<40;i++){var d=document.createElement('div');d.className='conf';d.style.left=(330+Math.random()*620)+'px';d.style.top=(90+Math.random()*80)+'px';d.style.background=cols[i%5];d.style.animationDelay=(Math.random()*0.5)+'s';cf.appendChild(d)}
 function setWifi(u,n){var w=document.getElementById("wifi");if(!u){w.style.display="none";return}document.getElementById("wimg").src=u;document.getElementById("wname").textContent=n;w.style.display="block"}
