@@ -134,6 +134,11 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         }
     }
     private var idle = false
+    // tela de espera animada (ensina a pedir música): página leve, só existe enquanto nada toca
+    private var idleWeb: android.webkit.WebView? = null
+    private var idleQrData = ""
+    private val rCornerStep = TextView(ctx)
+    private var cornerStep = -1
     private val qrInfo = LinearLayout(ctx)   // passo a passo do QR: aparece 20 s a cada 2 min
     private var infoShown = true
     private val banner = TextView(ctx)
@@ -397,7 +402,11 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rCorner.addView(LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
             addView(text("🎵 Peça a sua", 16f, Color.WHITE, true))
-            addView(text("Aponte a câmera\ne escolha a música", 12f, Color.parseColor("#CBD5E1"), false).apply { maxLines = 2; setPadding(0, dp(4), 0, 0) })
+            (rCornerStep.parent as? android.view.ViewGroup)?.removeView(rCornerStep)
+            rCornerStep.textSize = 13f; rCornerStep.setTextColor(Color.parseColor("#FDE68A")); rCornerStep.typeface = Typeface.DEFAULT_BOLD
+            rCornerStep.maxLines = 2; rCornerStep.setPadding(0, dp(6), 0, 0)
+            cornerStep = -1
+            addView(rCornerStep)
         }, LinearLayout.LayoutParams(dp(140), LayoutParams.WRAP_CONTENT))
         rCorner.visibility = if (cornerOn) View.VISIBLE else View.GONE
         addView(rCorner, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
@@ -505,16 +514,45 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         rankCard.addView(cols)
     }
 
+    /** tela de espera animada: aponte a câmera → busque a música → toca na TV */
+    private fun showIdleWeb() {
+        if (idleWeb != null) return
+        try {
+            val w = android.webkit.WebView(context)
+            w.settings.javaScriptEnabled = true
+            w.setBackgroundColor(Color.parseColor("#1E1B4B"))
+            w.isFocusable = false
+            w.webViewClient = object : android.webkit.WebViewClient() {
+                override fun onPageFinished(view: android.webkit.WebView?, url: String?) { pushIdleQr() }
+            }
+            w.loadUrl("file:///android_asset/inicio.html")
+            idleView.addView(w, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            idleWeb = w
+        } catch (_: Exception) { idleWeb = null } // sem WebView: fica a tela simples com o QR
+    }
+
+    private fun pushIdleQr() {
+        if (idleQrData.isNotEmpty()) idleWeb?.evaluateJavascript("setQr('$idleQrData')", null)
+    }
+
+    private fun dropIdleWeb() {
+        val w = idleWeb ?: return
+        idleWeb = null
+        idleView.removeView(w)
+        try { w.loadUrl("about:blank"); w.destroy() } catch (_: Exception) {}
+    }
+
     /** nada tocando: mostra a tela de espera com o QR grande (e esconde o resto) */
     private fun setIdle(on: Boolean) {
         if (on == idle) { if (on) { pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE }; return }
         idle = on
         idleView.animate().cancel()
         if (on) {
+            showIdleWeb()
             idleView.visibility = View.VISIBLE; idleView.alpha = 0f; idleView.animate().alpha(1f).setDuration(400).start()
             pill.visibility = View.GONE; side.visibility = View.GONE; qrCard.visibility = View.GONE
         } else {
-            idleView.animate().alpha(0f).setDuration(300).withEndAction { idleView.visibility = View.GONE }.start()
+            idleView.animate().alpha(0f).setDuration(300).withEndAction { idleView.visibility = View.GONE; dropIdleWeb() }.start()
             qrCard.visibility = View.VISIBLE
             listShown = !listShown; applyCycle(true)
         }
@@ -630,6 +668,18 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         val bmp = if (showWifi) wifi else qrPartyBmp
         if (rQr.tag !== bmp) { rQr.tag = bmp; rQr.setImageBitmap(bmp) }
         if (rCornerQr.tag !== bmp) { rCornerQr.tag = bmp; rCornerQr.setImageBitmap(bmp) }
+        // cartãozinho do canto: o passo a passo vai trocando (3 s cada)
+        val st = ((System.currentTimeMillis() / 3_000) % 3).toInt()
+        if (st != cornerStep) {
+            val txt = CORNER_STEPS[st]
+            val first = cornerStep < 0
+            cornerStep = st
+            if (first || !cornerOn) rCornerStep.text = txt
+            else rCornerStep.animate().alpha(0f).translationY(-dp(8).toFloat()).setDuration(220).withEndAction {
+                rCornerStep.text = txt; rCornerStep.translationY = dp(8).toFloat()
+                rCornerStep.animate().alpha(1f).translationY(0f).setDuration(260).start()
+            }.start()
+        }
         // carrossel: troca de frase a cada 3 s; a de cima sobe e a de baixo vira a principal
         val idx = ((System.currentTimeMillis() / 3_000) % PHRASES.size).toInt()
         if (idx == carIdx || carRows.size < 4) return
@@ -659,6 +709,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     private companion object Frases {
         const val QR_DP = 68
+        val CORNER_STEPS = listOf("📷 1. Aponte a câmera\ndo celular aqui", "🔎 2. Busque e toque\nna sua música", "📺 3. Pronto! Ela toca\naqui na TV")
         const val ROW_DP = 34
         /** frases que passam embaixo do QR (uma de cada vez) */
         val PHRASES = listOf(
@@ -782,7 +833,14 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         if (url != qrUrl && url.isNotBlank()) {
             qrUrl = url
             try { qrPartyBmp = fancyQr(url, 300, MUSIC_A, MUSIC_B, "🎵"); qr.setImageBitmap(qrPartyBmp); swapPhase = -1 } catch (_: Exception) {}
-            try { qrBig.setImageBitmap(fancyQr(url, 600, MUSIC_A, MUSIC_B, "🎵")) } catch (_: Exception) {}
+            try {
+                val big = fancyQr(url, 600, MUSIC_A, MUSIC_B, "🎵")
+                qrBig.setImageBitmap(big)
+                val out = java.io.ByteArrayOutputStream()
+                big.compress(Bitmap.CompressFormat.PNG, 100, out)
+                idleQrData = "data:image/png;base64," + android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                pushIdleQr()
+            } catch (_: Exception) {}
         }
         // Wi-Fi da festa: QR que conecta o celular direto na rede
         val w = j.optString("wifi")

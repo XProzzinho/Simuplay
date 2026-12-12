@@ -1,0 +1,177 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1280px;height:720px;overflow:hidden;font-family:Roboto,Arial,sans-serif;color:#fff;background:#000}
+.scene{position:absolute;inset:0;display:none;overflow:hidden}
+.on{display:block}
+.qr{background:#fff;border-radius:22px;padding:12px;line-height:0;position:relative}
+.qr img{width:100%;display:block}
+.qr i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-style:normal}
+.foot{position:absolute;left:34px;bottom:22px;font-size:15px;color:rgba(255,255,255,.55)}
+.foot b{color:#4ADE80}
+.logo{position:absolute;right:34px;bottom:20px;font-size:19px;font-weight:800;opacity:.8}.logo span{color:#A78BFA}
+.tag{position:absolute;left:0;top:0;background:#000c;padding:10px 20px 10px 18px;border-bottom-right-radius:18px;font-size:22px;font-weight:800;z-index:50}
+.tag b{color:#22D3EE;margin-right:8px}
+/* ---- celular ---- */
+.phone{position:absolute;width:190px;height:390px;border-radius:30px;background:#111827;border:6px solid #1f2937;box-shadow:0 30px 60px rgba(0,0,0,.5),0 0 0 2px #374151;overflow:hidden}
+.phone .notch{position:absolute;top:8px;left:50%;width:56px;height:14px;margin-left:-28px;border-radius:10px;background:#000;z-index:5}
+.ps{position:absolute;inset:0;padding:34px 12px 12px;opacity:0}
+.ps1{background:#0b0b0b;animation:ps1 9s infinite}
+.ps2{background:#F5F3FF;color:#1e1b4b;animation:ps2 9s infinite}
+.ps3{background:linear-gradient(160deg,#7C3AED,#DB2777);animation:ps3 9s infinite;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+@keyframes ps1{0%,30%{opacity:1}33.3%,96%{opacity:0}100%{opacity:1}}
+@keyframes ps2{0%,30%{opacity:0}33.3%,63%{opacity:1}66.6%,100%{opacity:0}}
+@keyframes ps3{0%,63%{opacity:0}66.6%,96%{opacity:1}100%{opacity:0}}
+.cam{position:absolute;inset:34px 12px 50px;border-radius:14px;background:radial-gradient(#3b2a5a,#0b0b0b);display:flex;align-items:center;justify-content:center}
+.cam .mini{width:104px;height:104px;padding:6px;border-radius:10px;flex:none}
+.cam .scan{position:absolute;left:30px;right:30px;height:3px;background:#22D3EE;box-shadow:0 0 12px #22D3EE;animation:scan 9s infinite}
+@keyframes scan{0%{top:60px}8%{top:200px}16%{top:60px}24%{top:200px}30%,100%{top:130px;opacity:0}}
+.cam .corner{position:absolute;width:132px;height:132px;border:3px dashed rgba(255,255,255,.8);border-radius:16px}
+.capt{position:absolute;bottom:14px;left:0;right:0;text-align:center;font-size:12px;color:#ddd}
+.srch{background:#fff;border:2px solid #7C3AED;border-radius:12px;padding:8px 10px;font-size:13px;font-weight:700;display:flex;gap:6px;margin-top:6px}
+.srch .ty{display:inline-block;overflow:hidden;white-space:nowrap;vertical-align:bottom;animation:ty 9s infinite steps(9)}
+@keyframes ty{0%,35%{width:0}48%,100%{width:84px}}
+.srch .cur{width:2px;background:#7C3AED;animation:blink .8s infinite}
+@keyframes blink{50%{opacity:0}}
+.res{display:flex;gap:8px;align-items:center;margin-top:9px;padding:6px;border-radius:10px;font-size:11px;opacity:0;animation:res 9s infinite}
+.res .cv{width:40px;height:30px;border-radius:6px;flex:none}
+.res b{display:block;font-size:12px}
+.res.r1{animation-name:res1}
+@keyframes res{0%,48%{opacity:0;transform:translateY(8px)}52%,100%{opacity:1;transform:none}}
+@keyframes res1{0%,48%{opacity:0;transform:translateY(8px);background:transparent}52%,56%{opacity:1;transform:none;background:transparent}58%,100%{opacity:1;background:#DDD6FE;box-shadow:inset 0 0 0 2px #7C3AED}}
+.tap{position:absolute;width:34px;height:34px;border-radius:50%;background:rgba(124,58,237,.35);border:2px solid #7C3AED;left:120px;top:96px;opacity:0;animation:tap 9s infinite}
+@keyframes tap{0%,54%{opacity:0;transform:scale(1.6)}57%{opacity:1;transform:scale(1)}62%,100%{opacity:0;transform:scale(.8)}}
+.ok{width:70px;height:70px;border-radius:50%;background:#fff;color:#16A34A;font-size:44px;font-weight:900;display:flex;align-items:center;justify-content:center;animation:pop 9s infinite}
+@keyframes pop{0%,64%{transform:scale(0)}70%{transform:scale(1.15)}74%,100%{transform:scale(1)}}
+.c1{background:linear-gradient(135deg,#0ea5e9,#1e3a8a)}.c2{background:linear-gradient(135deg,#f59e0b,#b45309)}.c3{background:linear-gradient(135deg,#22c55e,#166534)}.c4{background:linear-gradient(135deg,#ec4899,#7e22ce)}
+/* passos sincronizados (3 s cada) */
+.st{animation:9s infinite}
+.st.a{animation-name:sa}.st.b{animation-name:sb}.st.c{animation-name:sc}
+@keyframes sa{0%,31%{opacity:1;transform:scale(1.04)}34%,98%{opacity:.35;transform:scale(1)}100%{opacity:1}}
+@keyframes sb{0%,31%{opacity:.35;transform:scale(1)}34%,64%{opacity:1;transform:scale(1.04)}67%,100%{opacity:.35;transform:scale(1)}}
+@keyframes sc{0%,64%{opacity:.35;transform:scale(1)}67%,97%{opacity:1;transform:scale(1.04)}100%{opacity:.35}}
+.glow{animation:glow 2.2s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 0 0 10px rgba(240,171,252,.25),0 0 60px rgba(219,39,119,.7)}}
+
+/* ======== 1 passo a passo ======== */
+#s1{background:radial-gradient(70% 90% at 30% 40%,#6D28D9,#2E1065 60%,#140a2e)}
+#s1 h1{position:absolute;left:70px;top:70px;font-size:54px;font-weight:900;line-height:1.02}
+#s1 h1 span{background:linear-gradient(90deg,#F0ABFC,#22D3EE);-webkit-background-clip:text;color:transparent}
+#s1 .steps{position:absolute;left:70px;top:230px;width:480px;display:flex;flex-direction:column;gap:18px}
+.row{display:flex;gap:16px;align-items:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:14px 18px;transform-origin:left}
+.row .n{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#7C3AED,#DB2777);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;flex:none}
+.row b{font-size:23px;display:block}.row small{font-size:16px;color:#DDD6FE}
+#s1>.qr{position:absolute;left:640px;top:170px;width:300px}
+#s1 .ql{position:absolute;left:640px;top:490px;width:300px;text-align:center;font-size:20px;font-weight:700;color:#F0ABFC}
+#s1 .phone{left:1010px;top:150px;transform:rotate(4deg)}
+
+/* ======== 2 celular escaneando ======== */
+#s2{background:linear-gradient(160deg,#4C1D95,#1E1B4B)}
+#s2 h1{position:absolute;top:50px;width:100%;text-align:center;font-size:44px;font-weight:900}
+#s2>.qr{position:absolute;left:490px;top:140px;width:300px}
+#s2 .beam{position:absolute;left:490px;top:140px;width:300px;height:300px;border-radius:22px;border:4px solid #22D3EE;box-shadow:0 0 40px #22D3EE;opacity:0;animation:beam 9s infinite}
+@keyframes beam{0%,8%{opacity:0}12%,26%{opacity:1}30%,100%{opacity:0}}
+#s2 .phone{left:900px;top:360px;animation:fly 9s infinite;transform-origin:center}
+@keyframes fly{0%{transform:translate(160px,260px) rotate(15deg)}10%,28%{transform:translate(-90px,-110px) rotate(-6deg)}34%,90%{transform:translate(40px,-100px) rotate(4deg)}100%{transform:translate(160px,260px) rotate(15deg)}}
+#s2 .say{position:absolute;bottom:90px;width:100%;text-align:center;font-size:34px;font-weight:800}
+#s2 .say div{position:absolute;width:100%;opacity:0;animation:9s infinite}
+#s2 .say .x1{animation-name:ps1}#s2 .say .x2{animation-name:ps2}#s2 .say .x3{animation-name:ps3}
+#s2 .say i{font-style:normal;color:#FDE68A}
+#s2 .toast{position:absolute;left:90px;top:250px;width:330px;background:#fff;color:#1e1b4b;border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 20px 50px rgba(0,0,0,.5);animation:toast 9s infinite;opacity:0}
+@keyframes toast{0%,68%{opacity:0;transform:translateY(-30px)}72%,94%{opacity:1;transform:none}98%,100%{opacity:0}}
+#s2 .toast .cv{width:54px;height:40px;border-radius:8px;flex:none}
+.conf{position:absolute;width:10px;height:16px;border-radius:3px;opacity:0;animation:conf 9s infinite}
+@keyframes conf{0%,68%{opacity:0;transform:translateY(0) rotate(0)}70%{opacity:1}100%{opacity:0;transform:translateY(420px) rotate(540deg)}}
+
+/* ======== 3 neon ======== */
+#s3{background:#07030f}
+#s3:before{content:"";position:absolute;inset:0;background:radial-gradient(40% 50% at 75% 45%,rgba(219,39,119,.35),transparent 70%),radial-gradient(35% 45% at 20% 70%,rgba(34,211,238,.25),transparent 70%)}
+#s3 h1{position:absolute;left:70px;top:90px;font-size:64px;font-weight:900;line-height:1;color:#fff;text-shadow:0 0 8px #F0ABFC,0 0 24px #DB2777,0 0 60px #DB2777;animation:flick 4s infinite}
+@keyframes flick{0%,18%,22%,60%,100%{opacity:1}20%{opacity:.4}62%{opacity:.7}}
+#s3 h1 span{color:#A5F3FC;text-shadow:0 0 8px #22D3EE,0 0 26px #22D3EE,0 0 60px #0891B2}
+#s3 .icons{position:absolute;left:70px;top:330px;display:flex;align-items:center;gap:22px}
+.ic{width:140px;text-align:center}
+.ic .em{width:110px;height:110px;margin:0 auto 10px;border-radius:28px;border:3px solid #F0ABFC;display:flex;align-items:center;justify-content:center;font-size:54px;box-shadow:0 0 20px rgba(240,171,252,.5)}
+.ic b{font-size:19px;display:block}.ic small{font-size:14px;color:#C4B5FD}
+.ic.st.a .em,.ic.st.c .em{border-color:#22D3EE;box-shadow:0 0 20px rgba(34,211,238,.5)}
+.arr{font-size:34px;color:#F0ABFC;text-shadow:0 0 12px #DB2777;margin-top:-40px}
+#s3 .frame{position:absolute;left:820px;top:120px;width:360px;height:360px;border-radius:34px;padding:6px;background:conic-gradient(from var(--a),#22D3EE,#DB2777,#7C3AED,#22D3EE);animation:spin 4s linear infinite;box-shadow:0 0 50px rgba(219,39,119,.5)}
+@property --a{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes spin{to{--a:360deg}}
+#s3 .frame .qr{width:100%;height:100%;border-radius:28px;padding:22px}
+#s3 .ticker{position:absolute;left:0;right:0;bottom:62px;height:46px;background:linear-gradient(90deg,#7C3AED,#DB2777);display:flex;align-items:center;overflow:hidden}
+#s3 .ticker div{white-space:nowrap;font-size:22px;font-weight:900;letter-spacing:.04em;animation:tick 18s linear infinite}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ======== 4 vinil ======== */
+#s4{background:linear-gradient(120deg,#1E1B4B,#581C87 55%,#831843)}
+#s4 .vinyl{position:absolute;left:-150px;top:110px;width:520px;height:520px;border-radius:50%;background:repeating-radial-gradient(#111 0 3px,#1c1c1c 3px 6px);box-shadow:0 30px 80px rgba(0,0,0,.6);animation:rot 3s linear infinite}
+#s4 .vinyl:after{content:"";position:absolute;left:50%;top:50%;width:170px;height:170px;margin:-85px;border-radius:50%;background:radial-gradient(#000 0 7px,transparent 8px),linear-gradient(135deg,#F0ABFC,#7C3AED)}
+#s4 .vinyl:before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent,rgba(255,255,255,.12) 8%,transparent 16%,transparent 50%,rgba(255,255,255,.1) 58%,transparent 66%)}
+@keyframes rot{to{transform:rotate(360deg)}}
+#s4 h1{position:absolute;left:420px;top:70px;font-size:50px;font-weight:900;line-height:1.05}
+#s4 h1 small{display:block;font-size:22px;font-weight:500;color:#F5D0FE;margin-top:8px}
+#s4>.qr{position:absolute;left:420px;top:240px;width:280px;transform:rotate(-3deg)}
+#s4 .cards{position:absolute;left:760px;top:240px;width:440px;display:flex;flex-direction:column;gap:14px}
+#s4 .row{background:rgba(0,0,0,.28)}
+#s4 .eqb{position:absolute;left:420px;top:560px;display:flex;gap:6px;align-items:flex-end;height:50px}
+#s4 .eqb span{width:12px;border-radius:6px;background:linear-gradient(#F0ABFC,#22D3EE);animation:eqb .9s ease-in-out infinite alternate}
+@keyframes eqb{from{height:10px}to{height:50px}}
+
+/* ======== 5 pedidos ao vivo ======== */
+#s5{background:radial-gradient(80% 100% at 20% 30%,#5B21B6,#1E1B4B 70%)}
+#s5 h1{position:absolute;left:70px;top:60px;font-size:46px;font-weight:900}
+#s5 h1 span{color:#FDE68A}
+#s5>.qr{position:absolute;left:70px;top:160px;width:320px}
+#s5 .how{position:absolute;left:40px;top:510px;width:380px;font-size:18px;font-weight:700;color:#E9D5FF;text-align:center}
+#s5 .feed{position:absolute;left:470px;top:150px;width:520px;height:440px;overflow:hidden}
+#s5 .ft{font-size:16px;font-weight:800;letter-spacing:.08em;color:#A5F3FC;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+#s5 .ft i{width:10px;height:10px;border-radius:50%;background:#EF4444;box-shadow:0 0 10px #EF4444;animation:blink 1.2s infinite}
+.bub{display:flex;gap:14px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);border-radius:20px;padding:12px 14px;margin-bottom:12px;opacity:0;animation:9s infinite}
+.bub .av{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;flex:none}
+.bub b{font-size:20px;display:block}.bub small{font-size:15px;color:#DDD6FE}
+.bub .cv{width:64px;height:44px;border-radius:9px;margin-left:auto;flex:none}
+.b1{animation-name:b1}.b2{animation-name:b2}.b3{animation-name:b3}.b4{animation-name:b4}
+@keyframes b1{0%{opacity:0;transform:translateX(60px)}4%,96%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes b2{0%,22%{opacity:0;transform:translateX(60px)}27%,96%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes b3{0%,45%{opacity:0;transform:translateX(60px)}50%,96%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes b4{0%,68%{opacity:0;transform:translateX(60px)}73%,96%{opacity:1;transform:none}100%{opacity:0}}
+#s5 .side{position:absolute;right:50px;top:150px;width:220px;display:flex;flex-direction:column;gap:12px}
+#s5 .side .row{padding:10px 12px;transform-origin:center}
+#s5 .side .row .n{width:36px;height:36px;font-size:18px}
+#s5 .side .row b{font-size:17px}
+
+html,body{width:100%;height:100%;background:#1E1B4B}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center}
+.foot2{position:absolute;left:34px;bottom:22px;font-size:16px;color:rgba(255,255,255,.6)}
+</style></head><body>
+<div id="stage">
+<div class="scene on" id="s2">
+ <h1>🎵 Quer ouvir a sua? É só escanear!</h1>
+ <div class="qr"><img class="qrsrc" src=""><i style="font-size:46px">🎵</i></div>
+ <div class="beam"></div>
+ <div class="phone"><div class="notch"></div>
+  <div class="ps ps1"><div class="cam"><div class="qr mini"><img class="qrsrc" src=""></div><div class="corner"></div><div class="scan"></div></div><div class="capt">Lendo o QR…</div></div>
+  <div class="ps ps2"><div style="font-size:14px;font-weight:900">🎧 DJ da Festa</div>
+   <div class="srch">🔎 <span class="ty">Evidências</span><span class="cur"></span></div>
+   <div class="res r1"><div class="cv c1"></div><div><b>Evidências</b>Chitãozinho & Xororó</div></div>
+   <div class="res"><div class="cv c2"></div><div><b>Evidências (ao vivo)</b>Chitãozinho</div></div>
+   <div class="tap"></div></div>
+  <div class="ps ps3"><div class="ok">✓</div><div style="font-size:20px;font-weight:900;margin-top:14px">Na fila!</div></div>
+ </div>
+ <div class="toast"><div class="cv c1"></div><div><b style="font-size:17px">Sua música entrou na fila! 🎉</b><div style="font-size:13px;color:#6B21A8">toca já já aqui na TV</div></div></div>
+ <div id="cf"></div>
+ <div class="say"><div class="x1"><i>1.</i> Aponte a câmera do celular no QR</div><div class="x2"><i>2.</i> Busque e toque na sua música</div><div class="x3"><i>3.</i> Pronto! Ela toca aqui na TV 🎉</div></div>
+</div>
+
+
+<div class="foot2">📱 O celular precisa estar no mesmo Wi-Fi da TV</div>
+<div class="logo">Beat<span>TV</span></div>
+</div>
+<script>
+function fit(){var k=Math.min(innerWidth/1280,innerHeight/720);document.getElementById('stage').style.transform='translate(-50%,-50%) scale('+k+')'}
+addEventListener('resize',fit);fit();
+var cf=document.getElementById('cf'),cols=['#F0ABFC','#22D3EE','#FDE68A','#4ADE80','#FB7185'];
+for(var i=0;i<40;i++){var d=document.createElement('div');d.className='conf';d.style.left=(330+Math.random()*620)+'px';d.style.top=(90+Math.random()*80)+'px';d.style.background=cols[i%5];d.style.animationDelay=(Math.random()*0.5)+'s';cf.appendChild(d)}
+function setQr(u){document.querySelectorAll('.qrsrc').forEach(function(im){im.src=u})}
+</script></body></html>
