@@ -64,34 +64,31 @@ class MainActivity : Activity(), Link.Listener {
     private class Fader(val web: YtWebView?, val exo: ExoPlayer?, val since: Long)
     private var fader: Fader? = null
 
-    /** festa só com a TV (quando nenhum celular está conectado) */
+    /** a TV é a central da festa (sempre ligada, com ou sem o celular) */
     private var solo: TvParty? = null
-    private var soloScheduled = false
-    private val soloStarter = Runnable { soloScheduled = false; startSolo() }
-    /** agenda a festa só da TV (uma vez; a busca pelo celular repete o aviso toda hora) */
-    private fun scheduleSolo() {
-        if (solo != null || soloScheduled) return
-        soloScheduled = true
-        ui.postDelayed(soloStarter, 4000)
+    /** quem está comandando o que toca agora: a festa da TV (true) ou o celular (false) */
+    private var soloDrives = true
+    /** relógio: o da própria TV quando é a festa dela, ou o do celular quando ele manda algo */
+    private fun clockNow(): Long = if (solo != null && soloDrives) SystemClock.elapsedRealtime() else link.phoneNow()
+    private val clockReady: Boolean get() = (solo != null && soloDrives) || link.synced
+    /** avisos do player (duração, acabou, erro): pra festa da TV ou pro celular */
+    private fun report(j: JSONObject) {
+        val s = solo
+        if (s != null && soloDrives) { s.onReport(j); return }
+        link.send(j)
+        if (s != null && j.optString("t") == "ended") s.phoneEnded()
     }
-    /** relógio: o do celular, ou o da própria TV na festa sem celular */
-    private fun clockNow(): Long = if (solo != null) SystemClock.elapsedRealtime() else link.phoneNow()
-    private val clockReady: Boolean get() = solo != null || link.synced
-    /** avisos do player (duração, acabou, erro): pro celular, ou pra festa da TV */
-    private fun report(j: JSONObject) { val s = solo; if (s != null) s.onReport(j) else link.send(j) }
 
     private fun startSolo() {
-        if (solo != null || host != null) return
-        solo = TvParty(this, myName, { j -> onMessage(j) }, { j -> if (::party.isInitialized) party.update(j) }).also { it.start() }
+        if (solo != null) return
+        solo = TvParty(this, myName,
+            play = { j -> if (j.optString("t") == "load") soloDrives = true; handle(j, fromTv = true) },
+            panel = { j -> if (::party.isInitialized) party.update(j) },
+            lockTv = { on -> setLocked(on, true) },
+            changed = { solo?.let { if (host != null) link.send(it.info()) } },
+        ).also { it.locked = { locked }; it.start() }
     }
 
-    private fun stopSolo() {
-        ui.removeCallbacks(soloStarter); soloScheduled = false
-        val s = solo ?: return
-        s.stop(); solo = null
-        endFade(); stopMedia()
-        party.update(JSONObject().put("on", false))
-    }
     private var fadeMs = 5000L
     private var fadeIn = 1f
     private var fadeStartAt = 0L   // quando a nova começou a tocar de verdade (0 = ainda carregando)
@@ -194,13 +191,14 @@ class MainActivity : Activity(), Link.Listener {
         bt = BtManager(this) { link.send(it) }
         bt.start()
         link.start()
+        startSolo() // a TV já começa como central da festa
         ui.post(tick)
         Updater.listener = { refreshUpdate() }
         ui.post(updateCheck)
     }
 
     override fun onDestroy() {
-        solo?.stop(); solo = null; ui.removeCallbacks(soloStarter)
+        solo?.stop(); solo = null
         ui.removeCallbacks(tick)
         ui.removeCallbacks(updateCheck)
         mirror.stop()
@@ -813,17 +811,16 @@ class MainActivity : Activity(), Link.Listener {
     // ------------------------------------------------------------------ conexão
 
     override fun onSearching() {
-        // sem celular: depois de uns segundos a própria TV começa a festa (QR na tela)
-        scheduleSolo()
         statusText.text = "Procurando o Transmiplay no Wi-Fi…\nAbra o Transmiplay no celular (mesma rede)."
         titleText.text = ""
         updateOverlay()
     }
 
     override fun onConnected(phoneName: String, host: String) {
-        stopSolo() // o celular assume a festa
         this.phoneName = phoneName
         this.host = host
+        // conta pro celular que a festa é da TV (QR, senha, ajustes)
+        solo?.let { s -> ui.postDelayed({ if (this.host != null) link.send(s.info()) }, 800) }
         statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
         updateOverlay()
         ui.postDelayed({ bt.pushState() }, 600)
@@ -836,19 +833,28 @@ class MainActivity : Activity(), Link.Listener {
     }
 
     override fun onDisconnected() {
-        endFade()
-        stopMedia()
         audio.stop()
         setMirror(false, 0, 0, 300)
-        party.update(JSONObject().put("on", false))
         caixinha.hide()
         host = null
-        scheduleSolo()
+        // o que o celular mandou para; a festa da TV continua (ou volta a comandar)
+        if (!soloDrives || solo == null) {
+            endFade()
+            stopMedia()
+            solo?.phoneReleased(); soloDrives = solo != null
+        }
+        if (solo == null) party.update(JSONObject().put("on", false))
     }
 
-    override fun onMessage(j: JSONObject) {
+    override fun onMessage(j: JSONObject) = handle(j, fromTv = false)
+
+    private fun handle(j: JSONObject, fromTv: Boolean) {
         when (j.optString("t")) {
-            "load" -> onLoad(j)
+            "load" -> {
+                // o celular mandou algo direto: ele comanda até terminar, depois a festa da TV volta
+                if (!fromTv) { soloDrives = false; solo?.phoneTookOver() }
+                onLoad(j)
+            }
             "state" -> {
                 val s = State(j.optInt("id"), j.optBoolean("playing"), j.optLong("pos"), j.optLong("at"))
                 if (s.id == currentId) {
@@ -857,9 +863,12 @@ class MainActivity : Activity(), Link.Listener {
                 }
             }
             "stop" -> {
-                endFade()
-                stopMedia()
-                statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
+                if (!soloDrives || solo == null) {
+                    endFade()
+                    stopMedia()
+                    statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
+                    solo?.phoneReleased(); soloDrives = solo != null
+                }
             }
             "adj" -> adjMs = j.optInt("ms")
             "vol" -> {
@@ -894,7 +903,8 @@ class MainActivity : Activity(), Link.Listener {
                 if (q == 2) b.setMaxVideoSize(854, 480)
                 player.trackSelectionParameters = b.build()
             }
-            "party" -> party.update(j)
+            "party" -> if (solo == null) party.update(j) // a festa da TV manda no painel
+            "tvpartycfg" -> solo?.applyCfg(j)
             "mirror" -> setMirror(j.optBoolean("on"), j.optInt("w"), j.optInt("h"), j.optInt("delay", 300))
             "audio" -> {
                 val h = host ?: return
