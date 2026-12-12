@@ -968,14 +968,9 @@ class MainActivity : Activity(), Link.Listener {
                 statusText.text = "Conectado a $phoneName\nEsperando você mandar algo pelo celular"
             }
             "adj" -> adjMs = j.optInt("ms")
-            "vol" -> {
-                val v = j.optInt("v", 100).coerceIn(0, 100)
-                val m = j.optBoolean("mute")
-                val changed = volume != v / 100f || muted != m
-                volume = v / 100f; muted = m
-                applyVolume()
-                if (changed && host != null) showOsd(if (m) "🔇  Sem som" else "🔊  Volume $v%")
-            }
+            // volume do app sempre no máximo (o som de verdade fica no controle da TV):
+            // ignora o volume que vem do celular
+            "vol" -> { volume = 1f; muted = false; applyVolume() }
             "name" -> {
                 val n = j.optString("name").trim()
                 if (n.isNotBlank()) {

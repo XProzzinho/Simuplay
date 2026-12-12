@@ -107,6 +107,58 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:Roboto,Arial,sans-s
 .th5 .qrw{position:absolute;right:120px;top:170px;text-align:center}
 .th5 .qrw .qr{width:270px;box-shadow:6px 6px 0 #ff2fb3,12px 12px 0 #00e5ff}
 
+.th .steps{font-size:28px;line-height:1.6}
+/* 6 baile funk */
+.f6{background:linear-gradient(135deg,#0b0b0b,#1a1a1a)}
+.f6 .graf{position:absolute;inset:0;background:radial-gradient(40% 40% at 15% 25%,rgba(255,0,153,.45),transparent 70%),radial-gradient(35% 35% at 85% 70%,rgba(0,255,170,.35),transparent 70%),radial-gradient(30% 30% at 60% 20%,rgba(255,214,0,.3),transparent 70%)}
+.f6 .spk{position:absolute;bottom:60px;width:190px;height:300px;border-radius:16px;background:#151515;border:4px solid #2a2a2a;display:flex;flex-direction:column;align-items:center;justify-content:space-around;padding:14px}
+.f6 .cone{width:120px;height:120px;border-radius:50%;background:radial-gradient(#444 0 18%,#111 19% 30%,#333 31% 60%,#0a0a0a 61%);animation:thump .45s ease-in-out infinite}
+.f6 .cone.s{width:70px;height:70px}
+@keyframes thump{50%{transform:scale(1.12)}}
+.f6 h1{position:absolute;left:0;right:0;top:50px;text-align:center;font-size:88px;font-weight:900;font-style:italic;letter-spacing:-.02em;color:#FFD600;text-shadow:5px 5px 0 #FF0099,10px 10px 0 #00FFAA;animation:hop .9s ease-in-out infinite}
+.f6 .mid{position:absolute;left:50%;top:190px;margin-left:-380px;width:760px;display:flex;gap:30px;align-items:center}
+.f6 .qr{width:280px;box-shadow:0 0 0 6px #FF0099,0 0 0 12px #FFD600}
+/* 7 arraiá */
+.f7{background:linear-gradient(180deg,#0b1a3a,#14295a 60%,#3a2410 60%,#2a1a0b)}
+.f7 .flag{position:absolute;top:0;width:44px;height:52px;clip-path:polygon(0 0,100% 0,100% 100%,50% 70%,0 100%);transform-origin:top center;animation:sway 2.2s ease-in-out infinite}
+.f7 .rope{position:absolute;left:-20px;right:-20px;height:60px;border-bottom:2px solid #c9a46a;border-radius:0 0 50% 50%}
+.f7 .fire{position:absolute;left:50%;bottom:40px;margin-left:-70px;width:140px;height:170px}
+.f7 .fl{position:absolute;bottom:20px;left:50%;width:70px;height:120px;margin-left:-35px;border-radius:50% 50% 40% 40%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 80%,#fff3b0,#ffb000 40%,#ff5a00 70%,transparent 72%);animation:fire .5s ease-in-out infinite alternate;transform-origin:bottom}
+@keyframes fire{from{transform:scaleY(1) skewX(-3deg)}to{transform:scaleY(1.15) skewX(4deg)}}
+.f7 .log{position:absolute;bottom:0;left:0;width:140px;height:22px;border-radius:10px;background:#6b3f1d}
+.f7 h1{position:absolute;left:80px;top:150px;font-size:76px;font-weight:900;color:#FFD54F;text-shadow:0 4px 0 #8a4b0f;transform:rotate(-3deg)}
+.f7 .qrw{position:absolute;right:120px;top:150px}
+.f7 .qr{width:300px;border:10px solid #c9a46a;border-radius:20px}
+.f7 .star{position:absolute;width:4px;height:4px;background:#fff;border-radius:50%;animation:tw2 2s ease-in-out infinite}
+@keyframes tw2{50%{opacity:.2}}
+/* 8 pagode / samba */
+.f8{background:linear-gradient(160deg,#0f5132,#14532d 45%,#7c2d12)}
+.f8 .leaf{position:absolute;font-size:200px;opacity:.55;animation:sway 5s ease-in-out infinite;transform-origin:bottom center}
+.f8 .card{position:absolute;left:50%;top:120px;margin-left:-420px;width:840px;height:420px;border-radius:30px;background:rgba(10,30,20,.75);border:3px solid #FBBF24;display:flex;gap:36px;align-items:center;padding:34px}
+.f8 .qr{width:300px;box-shadow:0 0 0 6px #FBBF24}
+.f8 h1{font-size:56px;font-weight:900;color:#FDE68A;line-height:1}
+.f8 .inst{position:absolute;font-size:70px;animation:hop 1s ease-in-out infinite}
+/* 9 aniversário */
+.f9{background:linear-gradient(180deg,#FDE2F3,#E9D5FF 60%,#C7D2FE)}
+.f9 .bal{position:absolute;bottom:-160px;width:90px;height:110px;border-radius:50% 50% 48% 48%/55% 55% 45% 45%;animation:rise linear infinite}
+.f9 .bal:after{content:"";position:absolute;left:50%;top:100%;width:2px;height:120px;background:rgba(0,0,0,.25)}
+@keyframes rise{from{transform:translateY(0) rotate(-4deg)}to{transform:translateY(-1000px) rotate(4deg)}}
+.f9 h1{position:absolute;z-index:3;left:0;right:0;top:60px;text-align:center;font-size:72px;font-weight:900;color:#9D174D;text-shadow:0 4px 0 #FBCFE8;animation:hop 1.6s ease-in-out infinite}
+.f9 .card{position:absolute;z-index:3;left:50%;top:190px;margin-left:-360px;width:720px;background:#fff;color:#4C1D95;border-radius:30px;padding:26px;display:flex;gap:30px;align-items:center;box-shadow:0 20px 50px rgba(157,23,77,.25)}
+.f9 .qr{width:270px;padding:8px;box-shadow:0 0 0 5px #F472B6}
+/* 10 rave */
+.f10{background:#000}
+.f10 .bars{position:absolute;left:0;right:0;bottom:0;height:300px;display:flex;align-items:flex-end;gap:6px;padding:0 10px}
+.f10 .bars span{flex:1;border-radius:4px 4px 0 0;background:linear-gradient(#22D3EE,#A855F7,#F43F5E);animation:eq .6s ease-in-out infinite alternate}
+@keyframes eq{from{height:15%}to{height:95%}}
+.f10 .strobe{position:absolute;inset:0;background:#fff;animation:strobe 2.4s steps(1) infinite;opacity:0}
+@keyframes strobe{0%,90%{opacity:0}92%{opacity:.18}94%{opacity:0}96%{opacity:.12}100%{opacity:0}}
+.f10 .ring{position:absolute;left:50%;top:330px;width:900px;height:900px;margin:-450px;border-radius:50%;border:3px solid rgba(34,211,238,.4);animation:ring 3s linear infinite}
+@keyframes ring{from{transform:scale(.2);opacity:1}to{transform:scale(1.2);opacity:0}}
+.f10 h1{position:absolute;left:80px;top:130px;font-size:90px;font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 20px #A855F7,0 0 40px #22D3EE}
+.f10 .qrw{position:absolute;right:120px;top:110px}
+.f10 .qr{width:310px;box-shadow:0 0 0 4px #22D3EE,0 0 50px #A855F7}
+
 </style></head><body>
 <div id="tbox"></div>
 <div id="stage">
@@ -187,4 +239,35 @@ function setTheme(k){
  lastW=0;fit();setQr(lastQr);setWifi(lastWifi,lastWifiName);setStatus(document.getElementById('foot').textContent);
 }
 
+
+// mais 5 temas
+var rep2=function(n,f){return Array.from({length:n},function(_,i){return f(i)}).join('')};
+var MORE={
+ funk:`<div class="f6" style="position:absolute;inset:0"><div class="graf"></div>
+ <div class="spk" style="left:60px"><div class="cone s"></div><div class="cone"></div></div><div class="spk" style="right:60px"><div class="cone s" style="animation-delay:.2s"></div><div class="cone" style="animation-delay:.2s"></div></div>
+ <h1>SOLTA O SOM!</h1>
+ <div class="mid"><div class="qr">${TQ}</div><div class="steps" style="font-size:26px;font-weight:700">${STEPS}</div></div></div>`,
+ arraia:`<div class="f7" style="position:absolute;inset:0">${rep2(30,i=>`<div class="star" style="left:${(i*97)%1280}px;top:${90+(i*41)%260}px;animation-delay:${(i%7)*.3}s"></div>`)}
+ <div class="rope" style="top:0"></div>${rep2(28,i=>`<div class="flag" style="left:${i*47}px;top:${8+Math.sin(i/27*Math.PI)*40}px;background:${['#EF4444','#FACC15','#22C55E','#3B82F6','#EC4899','#F97316'][i%6]};animation-delay:-${(i%5)*.3}s"></div>`)}
+ <h1>Arraiá do<br>BeatTV! 🔥</h1>
+ <div class="steps" style="position:absolute;left:84px;top:350px;color:#FFE7B0">${STEPS}</div>
+ <div class="qrw"><div class="qr">${TQ}</div></div>
+ <div class="fire"><div class="fl"></div><div class="fl" style="width:50px;margin-left:-45px;height:90px;animation-delay:.2s"></div><div class="fl" style="width:50px;margin-left:-5px;height:95px;animation-delay:.35s"></div><div class="log"></div></div></div>`,
+ samba:`<div class="f8" style="position:absolute;inset:0">
+ <div class="leaf" style="left:-60px;bottom:-30px">🌿</div><div class="leaf" style="right:-60px;bottom:-30px;animation-delay:-2s">🌿</div><div class="leaf" style="right:120px;top:-80px;transform:rotate(180deg);animation:none;opacity:.35">🌿</div>
+ <div class="inst" style="left:90px;top:40px">🥁</div><div class="inst" style="right:100px;top:40px;animation-delay:.5s">🪕</div>
+ <div class="card"><div class="qr">${TQ}</div><div><h1>Roda de<br>samba! 🎶</h1><div class="steps" style="margin-top:16px;color:#ECFCCB">${STEPS}</div></div></div></div>`,
+ niver:`<div class="f9" style="position:absolute;inset:0">
+ ${rep2(12,i=>`<div class="bal" style="left:${40+(i*107)%1200}px;background:${['#F472B6','#A78BFA','#60A5FA','#FBBF24','#34D399','#F87171'][i%6]};animation-duration:${9+(i%4)*2}s;animation-delay:-${i*1.3}s"></div>`)}
+ <h1>🎂 É festa! 🎉</h1>
+ <div class="card"><div class="qr">${TQ}</div><div><div style="font-size:34px;font-weight:900">Escolhe a próxima! 🎶</div><div class="steps" style="font-size:24px;margin-top:12px">${STEPS}</div></div></div></div>`,
+ rave:`<div class="f10" style="position:absolute;inset:0"><div class="ring"></div><div class="ring" style="animation-delay:1s"></div><div class="ring" style="animation-delay:2s"></div>
+ <div class="bars">${rep2(48,i=>`<span style="animation-delay:-${((i*37)%60)/100}s;animation-duration:${0.4+(i%5)*0.08}s"></span>`)}</div>
+ <h1>DROP<br>THE<br>BEAT</h1>
+ <div class="qrw"><div class="qr">${TQ}</div></div>
+ <div class="strobe"></div></div>`
+};
+for(var k in MORE)THEMES[k]=MORE[k];
+TLOGO.funk='Beat<span style="color:#FF0099">TV</span>';TLOGO.arraia='Beat<span style="color:#FFD54F">TV</span>';TLOGO.samba='Beat<span style="color:#FDE68A">TV</span>';TLOGO.niver='Beat<span style="color:#F472B6">TV</span>';TLOGO.rave='Beat<span style="color:#A855F7">TV</span>';
+TBG.funk='#0b0b0b';TBG.arraia='#0b1a3a';TBG.samba='#0f5132';TBG.niver='#FDE2F3';TBG.rave='#000';
 </script></body></html>

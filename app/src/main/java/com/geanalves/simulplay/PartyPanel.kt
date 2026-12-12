@@ -712,7 +712,8 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
     private companion object Frases {
         const val QR_DP = 68
         /** temas da tela inicial -> cores do painel */
-        val WEB_THEMES = mapOf("balada" to "neon", "rodeio" to "luzes", "verao" to "luzes", "palco" to "luzes", "disco" to "neon")
+        val WEB_THEMES = mapOf("balada" to "neon", "rodeio" to "luzes", "verao" to "luzes", "palco" to "luzes", "disco" to "neon",
+            "funk" to "neon", "arraia" to "luzes", "samba" to "luzes", "niver" to "claro", "rave" to "neon")
         val CORNER_STEPS = listOf("📷 1. Aponte a câmera\ndo celular aqui", "🔎 2. Busque e toque\nna sua música", "📺 3. Pronto! Ela toca\naqui na TV")
         const val ROW_DP = 34
         /** frases que passam embaixo do QR (uma de cada vez) */
