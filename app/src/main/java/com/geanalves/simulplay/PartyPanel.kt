@@ -447,6 +447,14 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         addView(req, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
             topMargin = dp(28); rightMargin = dp(28)
         })
+
+        // fila na lateral direita (aparece no começo de cada música)
+        (fila.parent as? android.view.ViewGroup)?.removeView(fila)
+        fila.orientation = LinearLayout.VERTICAL
+        fila.visibility = View.GONE
+        addView(fila, LayoutParams(dp(330), LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(24); rightMargin = dp(20)
+        })
     }
 
     /** pedido novo: o cartão entra pela direita, fica 7 s e sai (não mexe no vídeo) */
@@ -464,7 +472,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
         if (src != null && src.optString("thumb").isNotBlank())
             reqCover.addView(cover(src, 84, 9), LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         reqCover.visibility = if (reqCover.childCount > 0) View.VISIBLE else View.GONE
-        removeCallbacks(hideReq)
+        removeCallbacks(hideReq); removeCallbacks(hideFila); hideFilaNow()
         req.animate().cancel()
         req.visibility = View.VISIBLE
         req.post {
@@ -472,6 +480,87 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
             req.animate().translationX(0f).setDuration(450).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
         }
         postDelayed(hideReq, 7_000)
+    }
+
+    // ---------------------------------------------------------------- fila na lateral (começo de cada música)
+    private val fila = LinearLayout(ctx)
+    private var filaKey = ""
+    private val hideFila = Runnable { hideFilaNow() }
+
+    private fun hideFilaNow() {
+        if (fila.visibility != View.VISIBLE) return
+        fila.animate().cancel()
+        fila.animate().alpha(0f).setDuration(400).withEndAction { fila.visibility = View.GONE; fila.alpha = 1f }.start()
+    }
+
+    /** "Ana Castela - Boiadeira (Clipe Oficial)" -> "Boiadeira" */
+    private fun songName(t: String): String {
+        val c = t.replace(Regex("""\s*[\(\[][^\)\]]*[\)\]]"""), "").replace(Regex("""\s*\|.*$"""), "").trim()
+        return c.substringAfter(" - ", c).ifBlank { t }
+    }
+
+    private fun avatarFor(by: String): Pair<String, Int> {
+        if (by.isBlank()) return "?" to Color.parseColor("#64748B")
+        if (by.startsWith("DJ") || by.contains("automátic")) return "🎧" to Color.parseColor("#7C3AED")
+        val cols = intArrayOf(0xFFDB2777.toInt(), 0xFF0891B2.toInt(), 0xFF16A34A.toInt(), 0xFFEA580C.toInt(), 0xFF7C3AED.toInt(), 0xFFE11D48.toInt(), 0xFF2563EB.toInt())
+        return by.trim().first().uppercaseChar().toString() to cols[Math.floorMod(by.lowercase().hashCode(), cols.size)]
+    }
+
+    private fun filaRow(title: String, by: String, now: Boolean): View {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.argb(if (now) 215 else 185, 15, 12, 30)); cornerRadius = dp(99).toFloat()
+                if (now) setStroke(dp(2), Color.parseColor("#22D3EE"))
+            }
+            setPadding(dp(6), dp(6), dp(16), dp(6))
+        }
+        val (ini, col) = avatarFor(by)
+        row.addView(TextView(context).apply {
+            text = ini; gravity = Gravity.CENTER; textSize = 15f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(col) }
+        }, LinearLayout.LayoutParams(dp(34), dp(34)))
+        val col2 = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+        val top = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(text(title, if (now) 16f else 15f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
+            LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        if (now) top.addView(EqView(context), LinearLayout.LayoutParams(dp(16), dp(13)).apply { leftMargin = dp(6) })
+        col2.addView(top, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        val who = when {
+            by.isBlank() -> if (now) "tocando agora" else "na fila"
+            by.startsWith("DJ") || by.contains("automátic") -> if (now) "DJ automático · tocando" else "DJ automático"
+            else -> if (now) "$by pediu · tocando" else "$by pediu"
+        }
+        col2.addView(text(who, 12f, if (now) Color.parseColor("#A5F3FC") else Color.parseColor("#CBD5E1"), false).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        row.addView(col2, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        return row
+    }
+
+    /** começo de cada música: a fila entra na lateral (quem pediu e qual música), fica 8 s e sai */
+    private fun maybeShowFila(j: JSONObject) {
+        val now = j.optJSONObject("now") ?: return
+        val key = now.optString("title") + "|" + now.optString("by")
+        if (key == filaKey || !videoOn || idle) return // só marca como mostrada quando aparece de verdade
+        filaKey = key
+        fila.removeAllViews()
+        fila.addView(text("🎶  FILA DA FESTA", 14f, Color.WHITE, true).apply {
+            letterSpacing = 0.08f; setShadowLayer(dp(4).toFloat(), 0f, dp(1).toFloat(), Color.BLACK); setPadding(dp(6), 0, 0, dp(8))
+        })
+        val rows = ArrayList<View>()
+        rows += filaRow(songName(now.optString("title")), now.optString("by"), true)
+        val items = j.optJSONArray("items")
+        for (k in 0 until minOf(5, items?.length() ?: 0)) items!!.optJSONObject(k)?.let { rows += filaRow(songName(it.optString("title")), it.optString("by"), false) }
+        rows.forEach { fila.addView(it, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }) }
+        // aviso de pedido novo e a fila ficam no mesmo canto: a fila tem a vez
+        removeCallbacks(hideReq); req.animate().cancel(); req.visibility = View.GONE
+        fila.animate().cancel(); fila.alpha = 1f
+        fila.visibility = View.VISIBLE
+        rows.forEachIndexed { i, r ->
+            r.alpha = 0f; r.translationX = dp(70).toFloat()
+            r.animate().alpha(1f).translationX(0f).setStartDelay(150L + i * 120L).setDuration(380)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
+        removeCallbacks(hideFila); postDelayed(hideFila, 8_000)
     }
 
     private val hideReq = Runnable {
@@ -580,6 +669,7 @@ class PartyPanel(ctx: Context) : FrameLayout(ctx) {
 
     /** barra de rádio: aparece com vídeo passando e uma música da festa tocando */
     private fun fillRadio(j: JSONObject) {
+        maybeShowFila(j)
         val now = j.optJSONObject("now")
         val on = videoOn && !idle && now != null
         if (on != radioOn) {
