@@ -183,6 +183,6 @@ for(var i=0;i<40;i++){var d=document.createElement('div');d.className='conf';d.s
 function setWifi(u,n){var w=document.getElementById("wifi");if(!u){w.style.display="none";return}document.getElementById("wimg").src=u;document.getElementById("wname").textContent=n;w.style.display="block"}
 function setStatus(t){document.querySelector('.foot2').textContent=t}
 function setQr(u){var big=document.querySelector('#s2>.qr');var n=big.querySelector('.noqr');
- if(!n){n=document.createElement('div');n.className='noqr';n.innerHTML='Abra o Transmiplay no celular e ligue o Modo festa 🎉';big.appendChild(n)}
+ if(!n){n=document.createElement('div');n.className='noqr';n.innerHTML='Abra o BeatPlay no celular e ligue o Modo festa 🎉';big.appendChild(n)}
  n.style.display=u?'none':'flex';document.querySelectorAll('.qrsrc').forEach(function(im){im.style.visibility=u?'visible':'hidden'});big.querySelector('i').style.display=u?'':'none';if(!u)return;document.querySelectorAll('.qrsrc').forEach(function(im){im.src=u})}
 </script></body></html>

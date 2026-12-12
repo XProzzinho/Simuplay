@@ -933,7 +933,7 @@ class MainActivity : Activity(), Link.Listener {
     // ------------------------------------------------------------------ conexão
 
     override fun onSearching() {
-        statusText.text = "Procurando o Transmiplay no Wi-Fi…\nAbra o Transmiplay no celular (mesma rede)."
+        statusText.text = "Procurando o BeatPlay no Wi-Fi…\nAbra o BeatPlay no celular (mesma rede)."
         titleText.text = ""
         updateOverlay()
     }

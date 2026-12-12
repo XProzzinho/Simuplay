@@ -500,7 +500,7 @@ class TvParty(
                 ui.post { try { panel(panelJson()) } catch (_: Exception) {} }
                 json(out, JSONObject().put("ok", true))
             }
-            "/festa/enviar" -> err(out, "Mandar arquivo só funciona com o celular do Transmiplay conectado. Procura a música no botão DJ!", "400 Bad Request")
+            "/festa/enviar" -> err(out, "Mandar arquivo só funciona com o celular do BeatPlay conectado. Procura a música no botão DJ!", "400 Bad Request")
             else -> err(out, "não achei", "404 Not Found")
         }
     }
